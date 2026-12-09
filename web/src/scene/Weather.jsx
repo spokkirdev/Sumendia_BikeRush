@@ -47,9 +47,9 @@ export function Clouds({ weathersit, night }) {
 }
 
 const MAXR = 5000
-export function Precipitation({ weathersit, tempC }) {
+export function Precipitation({ weathersit, tempC, max = MAXR }) {
   const snow = tempC < 3
-  const count = weathersit === 3 ? 1800 : weathersit === 4 ? MAXR : 0
+  const count = Math.min(max, weathersit === 3 ? Math.round(max * 0.36) : weathersit === 4 ? max : 0)
   const cur = useRef(0) // la lluvia entra y se retira de forma gradual
   const { geo, data } = useMemo(() => {
     const r = rng(2), pos = new Float32Array(MAXR * 6), data = []

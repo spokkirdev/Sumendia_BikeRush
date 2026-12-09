@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { LANDMARKS, rng } from './geo'
@@ -149,7 +149,7 @@ function Faro({ night }) {
       <Cyl p={[0, 3.85, 0]} r1={0.55} h={0.12} c="#2b2f36" seg={14} />
       <Cyl p={[0, 4.15, 0]} r1={0.32} h={0.5} c="#fff6cf" seg={10} m={{ emissive: '#fff1b0', emissiveIntensity: 0.4 + night * 6, toneMapped: false, transparent: true, opacity: 0.95 }} />
       <Pyr p={[0, 4.6, 0]} w={0.38} h={0.4} c="#2b2f36" seg={10} rot={0} />
-      <group ref={beam} position-y={4.15} visible={night > 0.15}>
+      <group ref={beam} position-y={4.15} visible={night > 0.15} userData={{ noMerge: true }}>
         <mesh rotation-z={Math.PI / 2} position-x={9}>
           <coneGeometry args={[1.6, 18, 20, 1, true]} />
           <meshBasicMaterial color="#fff4c2" transparent opacity={0.12 * night} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
@@ -404,8 +404,7 @@ function Mouro({ night }) {
   )
 }
 
-export default function Landmarks({ env }) {
-  const n = env.night
+function Landmarks({ night: n }) {
   return (
     <group>
       <Magdalena night={n} />
@@ -429,3 +428,5 @@ export default function Landmarks({ env }) {
     </group>
   )
 }
+
+export default memo(Landmarks)

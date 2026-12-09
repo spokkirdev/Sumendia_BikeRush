@@ -7,7 +7,7 @@
 > 3. Si el usuario expresa una preferencia o rechaza algo, anótalo en §3 con el motivo.
 > 4. Mantén el README.md coherente con lo que se diga aquí (el README es el entregable; este archivo es el cuaderno interno).
 >
-> Última revisión: 2026-12-09 · iteración 8 (Action de GitHub Pages).
+> Última revisión: 2026-12-09 · iteración 9 (rendimiento y diseño móvil).
 
 ---
 
@@ -70,14 +70,16 @@ bike-rush/
     vite.config.js           base './' (para GitHub Pages / abrir dist desde cualquier ruta)
     tools/audit.mjs          Auditoría geométrica (SAT con rectángulos orientados)
     src/
-      main.jsx               Monta App; expone window.bikeRush (store) para depurar
+      main.jsx               Monta App; expone window.bikeRush (store) para depurar (y, en desarrollo, window.__gl / window.__scene)
       App.jsx                HUD: TopLeft (nivel + MissionCard + lista), Menu (parámetros), Zones (ir a), Dock (KPIs), botón Tendencias
-      store.js               zustand: phase, params, reference, score, misiones (MISSIONS + check), level(), currentMission()
+      store.js               zustand: phase, params, reference, score, misiones (MISSIONS + check), level(), currentMission(), quality/qualityMode
+      lib/quality.js         Niveles de calidad (PRESETS high/medium/low), detectTier(), modo guardado en localStorage o ?q=
       lib/model.js           Recorre el árbol exportado: predict(), predictDay(), WEATHER, fmtHour
       data/model.json        Árbol (nodos f/t/l/r, hojas v/lo/hi/n), métricas, cvGrid  ← GENERADO
       data/trends.json       Tendencias del histórico + cartas del juego               ← GENERADO
       cards/CardGame.jsx     Intro + 7 cartas (verdad/mentira) con gráfico e insight
-      scene/World.jsx        Canvas, luces, niebla, CameraRig (camera-controls), etiquetas, postproceso
+      scene/World.jsx        Canvas, luces, niebla, CameraRig (camera-controls), etiquetas, postproceso, ResponsiveFov, AutoQuality
+      scene/Merged.jsx       Fusiona mallas estáticas por material (color por vértice en las lisas); red de seguridad que deshace grupos que cambian
       scene/geo.js           Geografía: LAND, SOUTH, PUNTAL, URBAN, LOOPS, ROADS, LANDMARKS, FOOTPRINTS, VIEWS, environment()
       scene/layout.js        Colocación determinista sin solapes (edificios, árboles, farolas, bancos, estaciones) → ALL_OBJECTS
       scene/Diorama.jsx      Agua, base de la isla, playa, carreteras, rocas
@@ -92,6 +94,7 @@ bike-rush/
       ui/Controls.jsx        Controles de parámetros (reutilizados en menú y marcadores)
       ui/ChartsPanel.jsx     Panel Tendencias: Tu escenario, Laborable vs festivo, Clima, Temperatura, Semana, Crecimiento, El modelo
       ui/charts.jsx          Gráficos SVG propios (LineChart, BarChart, HBars, Heatmap)
+      ui/useMedia.js         useCompact(): misma media query que el diseño compacto de styles.css
       sim/storm.js           Simulación "Tormenta repentina": escenario BASE/STORM, cifras (N), supuestos (ECON), opciones, outcome(), guion STEPS, planos SHOTS, sceneFor()
       sim/SimHud.jsx         SimPicker (selector) + SimHud (marcador, aviso superior, KPI en vivo, gráficas laterales, panel narrativo con play/decisión/resultado)
       styles.css             Tema oscuro "glass"; tipografías Inter + Space Grotesk
@@ -120,6 +123,14 @@ bike-rush/
 - **Simulación nueva:** añadir un `sim/<id>.js` con la misma forma que `storm.js` (STEPS, SHOTS, sceneFor, outcome) y activarla en `SIMULATIONS` (`ready: true`). Hoy SimHud importa `storm.js` directamente: con la segunda simulación habrá que generalizarlo con un registro por `id`.
 - **Ciclistas en simulación** (`Cyclists dismount`): los que sobran pasan por wait → run → parked. Aparcan la bici en el carril (sin halo ni luz, porque el alquiler se ha cerrado), corren como figura de pie (`runnerGeo`) a la fachada más cercana (`BUILDINGS`, a menos de 12 unidades) y desaparecen. Si la demanda sube, vuelven a montar en su bici. Emiten `popQueue` (−3 / +3) que pinta `Pops`.
 - **Clima fraccionario:** `environment()` acepta `weathersit` decimal y App lo interpola (2,6 s), para que el cielo se cierre de forma gradual. La lluvia también entra en rampa.
+- **Rendimiento (iteración 9), reglas para no perderlo:**
+  - **Calidad:** todo lo que dependa del nivel sale de `PRESETS[quality]` (`lib/quality.js`). Nunca reducir el número de **ciclistas** por calidad (representan la estimación); sí el decorado (`peds`, `cars`, `gulls`, `rain`, `stars`).
+  - **Piezas estáticas nuevas:** dentro de un `<Merged>` se fusionan solas. Si una pieza se anima o se muestra/oculta, márcala con `userData={{ noMerge: true }}` (como el haz del faro). Si un componente monta o desmonta piezas según un dato, envuélvelo en `<Merged key={dato}>` (como las estaciones con `yr`). Los materiales transparentes o con `onBeforeCompile` no se fusionan: usa `alphaTest` si basta con recortar.
+  - **Muchas copias de una figura:** `instancedMesh` y `mesh.count` = última instancia visible + 1 (ver Cyclists, Cars, Pedestrians, Buses, Boats). No basta con escalar a cero: lo escalado a cero también se dibuja.
+  - **Nada de `backdrop-filter` nuevo sin comprobar `.q-medium`/`.q-low`:** ahí se anula y los paneles ganan opacidad.
+  - **Medir:** en desarrollo, `window.__gl.info.render` (con `autoReset = false` para sumar las pasadas) y `window.__scene`. `?nomerge` desactiva la fusión para comparar. Cifras de referencia en §8.
+- **Diseño compacto:** `@media (max-width: 640px), (max-height: 500px), (orientation: portrait) and (max-width: 1100px)` en `styles.css` y `COMPACT_Q` en `ui/useMedia.js` deben coincidir. Los textos largos de botones van en `.lbl` (se ocultan) y los cortos en `.lbl-s`. En compacto el contador 3D no se monta (la cifra está en el dock).
+- **Cámara en vertical:** `ResponsiveFov` abre el campo de visión (máx. 62°) y sube el encuadre un 9 % con `setViewOffset`; por eso `camera.manual = true` y el formato lo gestiona ese componente.
 - **Pruebas visuales:** Chrome headless por CDP (`window.bikeRush` para manejar el store; `window.__boltHold = true` en desarrollo mantiene visible el rayo). Ojo: en headless (SwiftShader) los FPS son bajos y el tiempo de animación va más lento que el real.
 
 ## 6. Análisis y modelo (cifras vigentes, de `pipeline.py`)
@@ -161,21 +172,25 @@ Entorno visto en el análisis: Windows 11, Node v26, `.venv` y `node_modules` ya
 | 6 | Modo simulación | Tras las cartas: Comenzar simulación / Visitar la isla. Selector con *Tormenta repentina* (activa) y *Ola de calor* (en desarrollo, en gris). Guion de 5 pasos (Calma, Aviso, Refugio, Decisión, Resultado) con cámara dirigida y bloqueada, temblor, destello, rayos quebrados con ramas, lluvia gradual, cielo que se oscurece poco a poco, ciclistas que aparcan y corren a los edificios, marcadores ±3, más autobuses y coches. HUD propio: marcador, aviso superior, KPI en vivo con su evolución, gráficas contextuales (curva del día con y sin tormenta, quién deja la bici, lo que está en juego, comparativa de opciones) y panel narrativo con botón de play, decisión y consecuencias. Pipeline: nuevo bloque `stormSim` (el modelo regenerado es idéntico). Botón *Simulaciones* en la isla. Arreglado de paso el bug `m.desc` → `m.goal`. Verificado con capturas headless de todos los pasos y de la isla, sin errores en consola; build y auditoría OK (2026-12-09) |
 | 7 | Repositorio | `git init` en `bike-rush/`, `.gitattributes` (LF), `.gitignore` ampliado (logs, `.env`, `.claude/settings.local.json`). Primer commit subido a GitHub: spokkirdev/Sumendia_BikeRush, rama `main` (2026-12-09) |
 | 8 | GitHub Pages | `.github/workflows/deploy.yml` (Node 22: `npm ci` → `audit.mjs` → `vite build` → `deploy-pages`). `audit.mjs` devuelve código 1 si hay solapes. README actualizado con la URL de Pages. Build y auditoría verificados en local (2026-12-09) |
+| 9 | Rendimiento y móvil | Calidad adaptativa (alta/media/baja, detección del dispositivo, bajada automática por FPS con `PerformanceMonitor`, selector en Parámetros y `?q=`). `Merged` fusiona monumentos, Diorama, carreteras, mobiliario y estaciones; autobuses, veleros y playa instanciados; `mesh.count` en figuras; geometría de ciclistas más ligera; sombras de figuras solo en alta; sombras a ~15 Hz en media; viñeteado CSS; sin desenfoque de cristal en media/baja; intro a dpr 0,6 y congelada en media/baja; bloom fuera de la intro (arreglado un bug de búferes a baja resolución al salir de ella). Medido en Chrome headless (SwiftShader), isla de día: **1.390 → ~300 llamadas/fotograma y 1,23 M → ~0,3 M triángulos** en alta; ~200 llamadas en baja; móvil emulado 390×844 de 2–3 a ~22 FPS. Diseño compacto para móvil (vertical y horizontal) y tableta en vertical: barra superior fina, misión plegable, botones de icono, dock bajo, zonas deslizables, hojas inferiores para Parámetros/Tendencias, simulación con KPI compacto, botón *Gráficas* y relato en hoja. Encuadre vertical con `ResponsiveFov`. Verificado con capturas en 390×844, 844×390, 820×1180 y 1440×900, comparación con `?nomerge`, build de producción sin errores y auditoría OK (2026-12-09) |
 
 ## 9. Pendientes y problemas conocidos
 
 - [ ] **Simulación de tormenta, para pulir con el usuario:** validar con él los supuestos `ECON`, los planos de cámara, el ritmo (`dur` de cada paso) y si quiere más opciones de decisión (por ejemplo, reubicar bicis o avisos push). Posibles mejoras: paraguas o charcos, cola en las paradas de autobús, sonido (trueno).
 - [ ] **Ola de calor:** sin implementar (solo la tarjeta en gris).
 - [ ] SimHud está acoplado a `storm.js`: generalizarlo cuando llegue la segunda simulación.
-- [ ] En pantallas bajas (≤ 820 px de alto) solo se ve la primera gráfica lateral de la simulación; en anchos ≤ 1400 px, la gráfica lateral y el panel de decisión pueden rozarse. Revisar en el portátil del usuario.
+- [ ] En escritorio con pantallas bajas (≤ 820 px de alto) solo se ve la primera gráfica lateral de la simulación; en anchos de 1100–1400 px la gráfica lateral y el panel de decisión pueden rozarse. (En móvil y tableta en vertical ya no aplica: diseño compacto.)
+- [ ] Probar en móviles reales (Android de gama baja e iPhone): la detección de nivel y los FPS solo se han medido con emulación y SwiftShader. Ajustar `detectTier()` si algún dispositivo cae en un nivel equivocado.
+- [ ] Portátiles de 641–1100 px en horizontal (p. ej. tableta apaisada de 1024×768) usan el diseño de escritorio: revisar si se solapan dock y zonas.
 - [ ] README → sección **"Reparto del trabajo"** sin completar (la tiene que rellenar el equipo).
 - [ ] El README habla de "Novedades de la iteración 2 y 3"; antes de entregar, conviene reducirlo al formato "breve" que pide el enunciado.
 - [ ] Cifras escritas a mano en los textos de las misiones (ver §5): validarlas si cambia el modelo.
 - [ ] GitHub Pages: la Action está subida, pero hay que activar *Settings → Pages → Source: GitHub Actions* (una vez; lo hace el usuario) y comprobar que la primera ejecución publica https://spokkirdev.github.io/Sumendia_BikeRush/. Todo push a `main` queda publicado; para pruebas, usar otra rama. Se puede retirar con *Unpublish site* o haciendo privado el repositorio.
 - [ ] Idea sin implementar: rondas de decisión de negocio ("¿cuántas bicis despliegas…?") con puntuación de ingresos frente a bicis ociosas.
-- [ ] Rendimiento: chunk grande (`chunkSizeWarningLimit: 2000`). Vigilar en equipos modestos (sombras 2048, bloom, hasta 320 ciclistas + 70 coches + 180 peatones + 5000 gotas).
+- [ ] Chunk JS grande (~1,36 MB, 385 kB gzip; `chunkSizeWarningLimit: 2000`): la primera carga en móvil con mala conexión tarda. Posible mejora: dividir three/drei en un chunk aparte o cargar el panel de tendencias bajo demanda.
 
 ### Resuelto
+- Rendimiento en equipos modestos y HUD que tapaba la ciudad en el móvil (iteración 9).
 - Repositorio git creado y subido a GitHub (iteración 7).
 - Bug `m.desc` en la lista de misiones (iteración 6).
 - Tildes y ñ ilegibles en Windows (iteración 4).

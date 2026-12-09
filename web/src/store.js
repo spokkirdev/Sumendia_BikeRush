@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { detectTier, initialMode, saveMode } from './lib/quality'
 
 export const DEFAULT_PARAMS = { hr: 13, workingday: 1, weathersit: 1, tempC: 20, yr: 1 }
 
@@ -41,6 +42,12 @@ export const useStore = create((set, get) => ({
   phase: 'intro', // intro | cards | simpick | sim | island
   clean: typeof location !== 'undefined' && new URLSearchParams(location.search).has('clean'), // capturas sin interfaz
   setPhase: (phase) => set({ phase }),
+
+  // calidad gráfica: qualityMode es la preferencia (auto | high | medium | low); quality, el nivel efectivo
+  qualityMode: initialMode(),
+  quality: initialMode() === 'auto' ? detectTier() : initialMode(),
+  setQualityMode: (mode) => { saveMode(mode); set({ qualityMode: mode, quality: mode === 'auto' ? detectTier() : mode }) },
+  degrade: (tier) => set((s) => (s.qualityMode === 'auto' ? { quality: tier } : {})), // solo en automático
 
   params: { ...DEFAULT_PARAMS },
   reference: { ...DEFAULT_PARAMS },

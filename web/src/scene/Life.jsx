@@ -31,8 +31,8 @@ function at(loop, u, out, dir) {
 
 // ---------------------------------------------------------------- ciclistas
 function bikeGeo() {
-  const w1 = new THREE.TorusGeometry(0.2, 0.035, 5, 12); w1.translate(0.3, 0.2, 0)
-  const w2 = new THREE.TorusGeometry(0.2, 0.035, 5, 12); w2.translate(-0.3, 0.2, 0)
+  const w1 = new THREE.TorusGeometry(0.2, 0.035, 4, 10); w1.translate(0.3, 0.2, 0)
+  const w2 = new THREE.TorusGeometry(0.2, 0.035, 4, 10); w2.translate(-0.3, 0.2, 0)
   const f1 = new THREE.BoxGeometry(0.62, 0.05, 0.05); f1.translate(0, 0.36, 0)
   const f2 = new THREE.BoxGeometry(0.05, 0.3, 0.05); f2.rotateZ(0.35); f2.translate(-0.1, 0.27, 0)
   const h = new THREE.BoxGeometry(0.05, 0.05, 0.3); h.translate(0.28, 0.5, 0)
@@ -40,20 +40,20 @@ function bikeGeo() {
   return mergeGeometries([w1, w2, f1, f2, h, fk].map((g) => g.toNonIndexed()))
 }
 function riderGeo() {
-  const torso = new THREE.CapsuleGeometry(0.1, 0.28, 3, 8); torso.rotateZ(-0.7); torso.translate(0.02, 0.62, 0)
-  const leg1 = new THREE.CapsuleGeometry(0.05, 0.25, 2, 6); leg1.rotateZ(0.5); leg1.translate(-0.06, 0.38, 0.08)
+  const torso = new THREE.CapsuleGeometry(0.1, 0.28, 2, 6); torso.rotateZ(-0.7); torso.translate(0.02, 0.62, 0)
+  const leg1 = new THREE.CapsuleGeometry(0.05, 0.25, 1, 5); leg1.rotateZ(0.5); leg1.translate(-0.06, 0.38, 0.08)
   const leg2 = leg1.clone(); leg2.translate(0, 0, -0.16)
-  const arm = new THREE.CapsuleGeometry(0.035, 0.22, 2, 6); arm.rotateZ(-1.1); arm.translate(0.18, 0.62, 0.1)
+  const arm = new THREE.CapsuleGeometry(0.035, 0.22, 1, 4); arm.rotateZ(-1.1); arm.translate(0.18, 0.62, 0.1)
   const arm2 = arm.clone(); arm2.translate(0, 0, -0.2)
   return mergeGeometries([torso, leg1, leg2, arm, arm2].map((g) => g.toNonIndexed()))
 }
 /** Figura a pie corriendo (misma cabeza que el ciclista, en 0.16, 0.88) */
 function runnerGeo() {
-  const torso = new THREE.CapsuleGeometry(0.1, 0.26, 3, 8); torso.rotateZ(-0.3); torso.translate(0.09, 0.6, 0)
-  const legF = new THREE.CapsuleGeometry(0.05, 0.3, 2, 6); legF.rotateZ(-0.55); legF.translate(0.12, 0.22, -0.06)
-  const legB = new THREE.CapsuleGeometry(0.05, 0.3, 2, 6); legB.rotateZ(0.6); legB.translate(-0.06, 0.22, 0.06)
-  const armF = new THREE.CapsuleGeometry(0.035, 0.22, 2, 6); armF.rotateZ(-1.0); armF.translate(0.2, 0.62, 0.12)
-  const armB = new THREE.CapsuleGeometry(0.035, 0.22, 2, 6); armB.rotateZ(0.9); armB.translate(-0.03, 0.6, -0.12)
+  const torso = new THREE.CapsuleGeometry(0.1, 0.26, 2, 6); torso.rotateZ(-0.3); torso.translate(0.09, 0.6, 0)
+  const legF = new THREE.CapsuleGeometry(0.05, 0.3, 1, 5); legF.rotateZ(-0.55); legF.translate(0.12, 0.22, -0.06)
+  const legB = new THREE.CapsuleGeometry(0.05, 0.3, 1, 5); legB.rotateZ(0.6); legB.translate(-0.06, 0.22, 0.06)
+  const armF = new THREE.CapsuleGeometry(0.035, 0.22, 1, 4); armF.rotateZ(-1.0); armF.translate(0.2, 0.62, 0.12)
+  const armB = new THREE.CapsuleGeometry(0.035, 0.22, 1, 4); armB.rotateZ(0.9); armB.translate(-0.03, 0.6, -0.12)
   return mergeGeometries([torso, legF, legB, armF, armB].map((g) => g.toNonIndexed()))
 }
 const JERSEY = ['#ff5a5f', '#ffb400', '#00a699', '#3b9cf0', '#f6f6f6', '#8e6cff', '#ff7a2f', '#22c55e', '#e11d74', '#14b8d4']
@@ -83,11 +83,11 @@ function nearestShelter(x, z) {
  * y corren al edificio más cercano; si la demanda se recupera, vuelven a montar en su bici.
  * Modos: ride (pedalea) · wait (aún pedalea, a punto de bajarse) · run (corre a refugio) · parked (refugiado) · fade (se desvanece)
  */
-export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff' }) {
+export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff', shadows = true }) {
   const loops = useMemo(sampleLoops, [])
   const bikes = useRef(), riders = useRef(), heads = useRef(), lamps = useRef(), halos = useRef(), runners = useRef()
   const geos = useMemo(() => {
-    const head = new THREE.SphereGeometry(0.1, 8, 6); head.translate(0.16, 0.88, 0)
+    const head = new THREE.SphereGeometry(0.1, 7, 5); head.translate(0.16, 0.88, 0)
     const lamp = new THREE.SphereGeometry(0.05, 6, 4); lamp.translate(0.36, 0.46, 0)
     const halo = new THREE.CircleGeometry(0.55, 20); halo.rotateX(-Math.PI / 2); halo.scale(1.3, 1, 0.8); halo.translate(0, 0.07, 0)
     return { bike: bikeGeo(), rider: riderGeo(), runner: runnerGeo(), head, lamp, halo }
@@ -118,6 +118,7 @@ export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff'
     dt = Math.min(dt, 0.05)
     const t = clock.elapsedTime
     const B = bikes.current, R = riders.current, H = heads.current, LP = lamps.current, HL = halos.current, RN = runners.current
+    let hi = 0 // última instancia visible: el resto no se envía a la GPU
     for (let i = 0; i < MAX_RIDERS; i++) {
       const st = state[i]
       const want = i < count
@@ -141,6 +142,7 @@ export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff'
         B.setMatrixAt(i, tmp.z); R.setMatrixAt(i, tmp.z); H.setMatrixAt(i, tmp.z); LP.setMatrixAt(i, tmp.z); HL.setMatrixAt(i, tmp.z); RN.setMatrixAt(i, tmp.z)
         continue
       }
+      hi = i + 1
       const L = loops[st.li]
       if (moving) st.u += (st.dir * st.speed * dt) / L.len
       at(L, st.u, tmp.p, tmp.d)
@@ -188,19 +190,20 @@ export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff'
       tmp.m.compose(tmp.p, tmp.q, tmp.s)
       RN.setMatrixAt(i, tmp.m); H.setMatrixAt(i, tmp.m); R.setMatrixAt(i, tmp.z)
     }
+    for (const m of [B, R, H, LP, HL, RN]) m.count = hi
     B.instanceMatrix.needsUpdate = true; R.instanceMatrix.needsUpdate = true
     H.instanceMatrix.needsUpdate = true; LP.instanceMatrix.needsUpdate = true
     HL.instanceMatrix.needsUpdate = true; RN.instanceMatrix.needsUpdate = true
   })
   return (
     <group>
-      <instancedMesh ref={bikes} args={[geos.bike, undefined, MAX_RIDERS]} castShadow frustumCulled={false}>
+      <instancedMesh ref={bikes} args={[geos.bike, undefined, MAX_RIDERS]} castShadow={shadows} frustumCulled={false}>
         <meshStandardMaterial color="#1f2937" metalness={0.4} roughness={0.5} />
       </instancedMesh>
-      <instancedMesh ref={riders} args={[geos.rider, undefined, MAX_RIDERS]} castShadow frustumCulled={false}>
+      <instancedMesh ref={riders} args={[geos.rider, undefined, MAX_RIDERS]} castShadow={shadows} frustumCulled={false}>
         <meshStandardMaterial roughness={0.6} />
       </instancedMesh>
-      <instancedMesh ref={runners} args={[geos.runner, undefined, MAX_RIDERS]} castShadow frustumCulled={false}>
+      <instancedMesh ref={runners} args={[geos.runner, undefined, MAX_RIDERS]} castShadow={shadows} frustumCulled={false}>
         <meshStandardMaterial roughness={0.6} side={THREE.DoubleSide} />
       </instancedMesh>
       <instancedMesh ref={heads} args={[geos.head, undefined, MAX_RIDERS]} frustumCulled={false}>
@@ -263,51 +266,83 @@ export function Pops({ active }) {
 }
 
 // ---------------------------------------------------------------- autobuses urbanos (más en laborable)
+// Todo instanciado: 8 autobuses = 4 llamadas de dibujo (carrocería, ventanas, techo, ruedas)
+const MAX_BUSES = 8
 export function Buses({ count, night }) {
   const loop = useMemo(() => makePath(RING_ROAD, true), [])
-  const refs = useRef([])
-  const st = useMemo(() => Array.from({ length: 8 }, (_, i) => ({ u: i / 8, s: 0 })), [])
-  const p = useMemo(() => new THREE.Vector3(), []), d = useMemo(() => new THREE.Vector3(), [])
+  const body = useRef(), band = useRef(), roof = useRef(), wheels = useRef()
+  const geos = useMemo(() => {
+    const b = new THREE.BoxGeometry(1.5, 0.6, 0.5); b.translate(0, 0.42, 0)
+    const w = new THREE.BoxGeometry(1.38, 0.2, 0.52); w.translate(0, 0.52, 0)
+    const r = new THREE.BoxGeometry(1.45, 0.05, 0.45); r.translate(0, 0.74, 0)
+    const wh = []
+    for (const x of [-0.45, 0.45]) for (const z of [-0.26, 0.26]) { const g = new THREE.CylinderGeometry(0.12, 0.12, 0.06, 8); g.rotateX(Math.PI / 2); g.translate(x, 0.13, z); wh.push(g) }
+    return { b, w, r, wh: mergeGeometries(wh) }
+  }, [])
+  const st = useMemo(() => Array.from({ length: MAX_BUSES }, (_, i) => ({ u: i / MAX_BUSES, s: 0 })), [])
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), d: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), z: new THREE.Matrix4().makeScale(0, 0, 0) }), [])
   useFrame((_, dt) => {
+    const M = [body.current, band.current, roof.current, wheels.current]
+    if (!M[0]) return
+    let hi = 0
     st.forEach((b, i) => {
-      const g = refs.current[i]; if (!g) return
       b.s += ((i < count ? 1 : 0) - b.s) * Math.min(1, dt * 2)
-      g.visible = b.s > 0.02
-      if (!g.visible) return
+      if (b.s <= 0.02) { M.forEach((m) => m.setMatrixAt(i, tmp.z)); return }
+      hi = i + 1
       b.u += (1.6 * dt) / loop.len
-      sample(loop, b.u, p, d)
-      g.position.set(p.x - d.z * 0.4, 0.04, p.z + d.x * 0.4)
-      g.rotation.y = Math.atan2(-d.z, d.x)
-      g.scale.setScalar(b.s)
+      sample(loop, b.u, tmp.p, tmp.d)
+      tmp.p.set(tmp.p.x - tmp.d.z * 0.4, 0.04, tmp.p.z + tmp.d.x * 0.4)
+      tmp.e.set(0, Math.atan2(-tmp.d.z, tmp.d.x), 0); tmp.q.setFromEuler(tmp.e)
+      tmp.s.setScalar(b.s); tmp.m.compose(tmp.p, tmp.q, tmp.s)
+      M.forEach((m) => m.setMatrixAt(i, tmp.m))
     })
+    M.forEach((m) => { m.count = hi; m.instanceMatrix.needsUpdate = true })
   })
-  return st.map((_, i) => (
-    <group key={i} ref={(el) => (refs.current[i] = el)}>
-      <mesh position-y={0.42} castShadow><boxGeometry args={[1.5, 0.6, 0.5]} /><meshStandardMaterial color="#d7262e" roughness={0.5} /></mesh>
-      <mesh position-y={0.52}><boxGeometry args={[1.38, 0.2, 0.52]} /><meshStandardMaterial color="#1b2430" emissive="#ffe3a3" emissiveIntensity={night * 1.5} toneMapped={false} /></mesh>
-      <mesh position-y={0.74}><boxGeometry args={[1.45, 0.05, 0.45]} /><meshStandardMaterial color="#f1f1f1" /></mesh>
-      {[-0.45, 0.45].map((x) => [-0.26, 0.26].map((z) => <mesh key={`${x}${z}`} position={[x, 0.13, z]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.12, 0.12, 0.06, 8]} /><meshStandardMaterial color="#111" /></mesh>))}
+  return (
+    <group>
+      <instancedMesh ref={body} args={[geos.b, undefined, MAX_BUSES]} castShadow frustumCulled={false}><meshStandardMaterial color="#d7262e" roughness={0.5} /></instancedMesh>
+      <instancedMesh ref={band} args={[geos.w, undefined, MAX_BUSES]} frustumCulled={false}><meshStandardMaterial color="#1b2430" emissive="#ffe3a3" emissiveIntensity={night * 1.5} toneMapped={false} /></instancedMesh>
+      <instancedMesh ref={roof} args={[geos.r, undefined, MAX_BUSES]} frustumCulled={false}><meshStandardMaterial color="#f1f1f1" /></instancedMesh>
+      <instancedMesh ref={wheels} args={[geos.wh, undefined, MAX_BUSES]} frustumCulled={false}><meshStandardMaterial color="#111" /></instancedMesh>
     </group>
-  ))
+  )
 }
 
 // ---------------------------------------------------------------- veleros y lancha de Somo
+// Veleros instanciados: casco, mástil y vela (con su color) = 3 llamadas de dibujo para 12 barcos
+const MAX_SAILS = 12
 export function Boats({ sails, night }) {
-  const refs = useRef([])
-  const st = useMemo(() => { const r = rng(9); return Array.from({ length: 12 }, () => ({ cx: -26 + r() * 52, cz: 19 + r() * 7, rx: 3 + r() * 6, rz: 1 + r() * 2, w: 0.04 + r() * 0.05, ph: r() * 6, s: 0 })) }, [])
+  const hull = useRef(), mast = useRef(), sail = useRef()
+  const geos = useMemo(() => {
+    const h = new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); h.scale(1, 0.5, 0.42); h.translate(0, 0.12, 0)
+    const m = new THREE.CylinderGeometry(0.02, 0.02, 1.6, 4); m.translate(0, 0.9, 0)
+    const sl = new THREE.ConeGeometry(0.38, 1.3, 3, 1); sl.translate(-0.25, 0.85, 0)
+    return { h, m, sl }
+  }, [])
+  const st = useMemo(() => { const r = rng(9); return Array.from({ length: MAX_SAILS }, () => ({ cx: -26 + r() * 52, cz: 19 + r() * 7, rx: 3 + r() * 6, rz: 1 + r() * 2, w: 0.04 + r() * 0.05, ph: r() * 6, s: 0 })) }, [])
+  useLayoutEffect(() => {
+    const c = new THREE.Color()
+    for (let i = 0; i < MAX_SAILS; i++) sail.current.setColorAt(i, c.set(i % 3 === 0 ? '#ff7a59' : '#ffffff'))
+    sail.current.instanceColor.needsUpdate = true
+  }, [])
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), z: new THREE.Matrix4().makeScale(0, 0, 0) }), [])
   const ferry = useRef()
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
+    const M = [hull.current, mast.current, sail.current]
+    if (!M[0]) return
+    let hi = 0
     st.forEach((b, i) => {
-      const g = refs.current[i]; if (!g) return
       b.s += ((i < sails ? 1 : 0) - b.s) * Math.min(1, dt * 1.5)
-      g.visible = b.s > 0.02
+      if (b.s <= 0.02) { M.forEach((m) => m.setMatrixAt(i, tmp.z)); return }
+      hi = i + 1
       const a = t * b.w + b.ph
-      g.position.set(b.cx + Math.cos(a) * b.rx, -0.42 + Math.sin(t * 1.3 + b.ph) * 0.05, b.cz + Math.sin(a) * b.rz)
-      g.rotation.y = -a + Math.PI
-      g.rotation.z = Math.sin(t + b.ph) * 0.06
-      g.scale.setScalar(b.s)
+      tmp.p.set(b.cx + Math.cos(a) * b.rx, -0.42 + Math.sin(t * 1.3 + b.ph) * 0.05, b.cz + Math.sin(a) * b.rz)
+      tmp.e.set(0, -a + Math.PI, Math.sin(t + b.ph) * 0.06); tmp.q.setFromEuler(tmp.e)
+      tmp.s.setScalar(b.s); tmp.m.compose(tmp.p, tmp.q, tmp.s)
+      M.forEach((m) => m.setMatrixAt(i, tmp.m))
     })
+    M.forEach((m) => { m.count = hi; m.instanceMatrix.needsUpdate = true })
     if (ferry.current) {
       // ida y vuelta Centro Botín (Embarcadero) ↔ Somo
       const k = (Math.sin(t * 0.08) + 1) / 2
@@ -317,16 +352,9 @@ export function Boats({ sails, night }) {
   })
   return (
     <group>
-      {st.map((_, i) => (
-        <group key={i} ref={(el) => (refs.current[i] = el)}>
-          <mesh position-y={0.12} scale={[1, 0.5, 0.42]} castShadow><sphereGeometry args={[0.6, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} /><meshStandardMaterial color="#f5f5f2" side={THREE.DoubleSide} /></mesh>
-          <mesh position={[0, 0.9, 0]}><cylinderGeometry args={[0.02, 0.02, 1.6, 4]} /><meshStandardMaterial color="#ddd" /></mesh>
-          <mesh position={[-0.25, 0.85, 0]} castShadow>
-            <coneGeometry args={[0.38, 1.3, 3, 1]} />
-            <meshStandardMaterial color={i % 3 === 0 ? '#ff7a59' : '#ffffff'} flatShading side={THREE.DoubleSide} />
-          </mesh>
-        </group>
-      ))}
+      <instancedMesh ref={hull} args={[geos.h, undefined, MAX_SAILS]} castShadow frustumCulled={false}><meshStandardMaterial color="#f5f5f2" side={THREE.DoubleSide} /></instancedMesh>
+      <instancedMesh ref={mast} args={[geos.m, undefined, MAX_SAILS]} frustumCulled={false}><meshStandardMaterial color="#ddd" /></instancedMesh>
+      <instancedMesh ref={sail} args={[geos.sl, undefined, MAX_SAILS]} castShadow frustumCulled={false}><meshStandardMaterial flatShading side={THREE.DoubleSide} /></instancedMesh>
       <group ref={ferry}>
         <mesh position-y={0.15} castShadow><boxGeometry args={[1.6, 0.35, 0.6]} /><meshStandardMaterial color="#f2f2f2" /></mesh>
         <mesh position={[-0.1, 0.45, 0]}><boxGeometry args={[0.9, 0.3, 0.5]} /><meshStandardMaterial color="#1f5fa8" emissive="#ffe3a3" emissiveIntensity={night} /></mesh>
@@ -336,36 +364,55 @@ export function Boats({ sails, night }) {
 }
 
 // ---------------------------------------------------------------- vida de playa (El Sardinero)
+// Instanciada por tipo de pieza: sombrillas, toallas y bañistas. Solo cambia cuántas se dibujan.
 const UMB = ['#ff5a5f', '#ffb400', '#00a699', '#3b9cf0', '#ffffff', '#ff7a2f']
+function BeachSet({ items, n, geo, castShadow, mat }) {
+  const ref = useRef()
+  useLayoutEffect(() => {
+    const m = ref.current, c = new THREE.Color()
+    items.forEach((it, k) => { m.setMatrixAt(k, it.m); m.setColorAt(k, c.set(it.c)) })
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true
+  }, [items])
+  useLayoutEffect(() => { if (ref.current) ref.current.count = items.filter((it) => it.i < n).length }, [items, n])
+  if (!items.length) return null
+  return <instancedMesh ref={ref} args={[geo, undefined, items.length]} castShadow={castShadow}>{mat}</instancedMesh>
+}
 export function BeachLife({ crowd }) {
-  const spots = useMemo(() => {
-    const r = rng(31), out = []
+  const sets = useMemo(() => {
+    const r = rng(31), o = new THREE.Object3D()
+    const mk = (x, y, z, rx, ry, rz) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.updateMatrix(); return o.matrix.clone() }
+    const out = { pole: [], cone: [], towel: [], lying: [], sitting: [] }
     for (let i = 0; i < 60; i++) {
-      const s = BEACH[Math.floor(r() * (BEACH.length - 1))]
+      const sp = BEACH[Math.floor(r() * (BEACH.length - 1))]
       const t = 0.18 + r() * 0.55
-      out.push({ x: s[0] - 0.9 + t * (BEACH_W + 0.9), y: beachY(t), z: s[1] + (r() - 0.5) * 0.8, c: UMB[Math.floor(r() * UMB.length)], k: r(), kind: i % 4 })
+      const s = { x: sp[0] - 0.9 + t * (BEACH_W + 0.9), y: beachY(t), z: sp[1] + (r() - 0.5) * 0.8, c: UMB[Math.floor(r() * UMB.length)], k: r(), kind: i % 4 }
+      const skin = s.k > 0.5 ? '#e0a37c' : '#b07a55'
+      // la toalla gira sobre su propio centro (como antes, dentro del grupo de cada sitio)
+      const towel = (dx, dz, c) => { o.position.set(s.x + dx, s.y + 0.03, s.z + dz); o.rotation.set(0, s.k * 3, 0); o.updateMatrix(); out.towel.push({ i, m: o.matrix.clone(), c }) }
+      if (s.kind < 2) {
+        out.pole.push({ i, m: mk(s.x, s.y + 0.35, s.z, 0, 0, 0), c: '#eeeeee' })
+        out.cone.push({ i, m: mk(s.x, s.y + 0.68, s.z, 0, 0, 0), c: s.c })
+        towel(0.15, 0.15, UMB[(i + 2) % UMB.length])
+      } else if (s.kind === 2) towel(0.1, 0, s.c)
+      else out.lying.push({ i, m: mk(s.x, s.y + 0.06, s.z, 0, 0, Math.PI / 2), c: skin })
+      if (s.kind !== 3) out.sitting.push({ i, m: mk(s.x + 0.28, s.y + 0.14, s.z + 0.22, 0, 0, 0), c: skin })
     }
     return out
   }, [])
-  const n = Math.round(crowd * spots.length)
+  const geos = useMemo(() => ({
+    pole: new THREE.CylinderGeometry(0.02, 0.02, 0.7, 4),
+    cone: new THREE.ConeGeometry(0.38, 0.18, 8),
+    towel: new THREE.BoxGeometry(0.5, 0.02, 0.22),
+    body: new THREE.CapsuleGeometry(0.06, 0.15, 2, 6),
+  }), [])
+  const n = Math.round(crowd * 60)
   return (
     <group>
-      {spots.map((s, i) => (
-        <group key={i} position={[s.x, s.y, s.z]} scale={i < n ? 1 : 0.0001}>
-          {s.kind < 2 ? (
-            <>
-              <mesh position-y={0.35}><cylinderGeometry args={[0.02, 0.02, 0.7, 4]} /><meshStandardMaterial color="#eee" /></mesh>
-              <mesh position-y={0.68} castShadow><coneGeometry args={[0.38, 0.18, 8]} /><meshStandardMaterial color={s.c} flatShading /></mesh>
-              <mesh position={[0.15, 0.03, 0.15]} rotation-y={s.k * 3}><boxGeometry args={[0.5, 0.02, 0.22]} /><meshStandardMaterial color={UMB[(i + 2) % UMB.length]} /></mesh>
-            </>
-          ) : s.kind === 2 ? (
-            <mesh position={[0.1, 0.03, 0]} rotation-y={s.k * 3}><boxGeometry args={[0.5, 0.02, 0.22]} /><meshStandardMaterial color={s.c} /></mesh>
-          ) : (
-            <mesh position={[0, 0.06, 0]} rotation-z={Math.PI / 2}><capsuleGeometry args={[0.06, 0.16, 2, 6]} /><meshStandardMaterial color={s.k > 0.5 ? '#e0a37c' : '#b07a55'} /></mesh>
-          )}
-          {s.kind !== 3 && <mesh position={[0.28, 0.14, 0.22]} castShadow><capsuleGeometry args={[0.06, 0.14, 2, 6]} /><meshStandardMaterial color={s.k > 0.5 ? '#e0a37c' : '#b07a55'} /></mesh>}
-        </group>
-      ))}
+      <BeachSet items={sets.pole} n={n} geo={geos.pole} mat={<meshStandardMaterial />} />
+      <BeachSet items={sets.cone} n={n} geo={geos.cone} castShadow mat={<meshStandardMaterial flatShading />} />
+      <BeachSet items={sets.towel} n={n} geo={geos.towel} mat={<meshStandardMaterial />} />
+      <BeachSet items={sets.lying} n={n} geo={geos.body} mat={<meshStandardMaterial />} />
+      <BeachSet items={sets.sitting} n={n} geo={geos.body} castShadow mat={<meshStandardMaterial />} />
     </group>
   )
 }

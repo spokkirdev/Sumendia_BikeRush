@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { CameraControls, Html, Stars } from '@react-three/drei'
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing'
+import { CameraControls, Html, Stars, PerformanceMonitor } from '@react-three/drei'
+import { EffectComposer, Bloom } from '@react-three/postprocessing'
+import Merged from './Merged'
+import { PRESETS, lower } from '../lib/quality'
 import Diorama from './Diorama'
 import City from './City'
 import Landmarks from './Landmarks'
@@ -19,11 +21,26 @@ import { STATIONS } from './layout'
 import { SHOTS, STEPS } from '../sim/storm'
 import Icon from '../ui/Icon'
 
-function Lights({ env }) {
+const SUN = new THREE.Vector3()
+function Lights({ env, q }) {
   const sun = useRef(), amb = useRef(), hemi = useRef()
+  const gl = useThree((s) => s.gl)
+  const frame = useRef(0)
+  // tamaño del mapa de sombras según la calidad (hay que rehacer el mapa al cambiarlo)
+  useEffect(() => {
+    const l = sun.current
+    if (!l) return
+    l.castShadow = q.shadows > 0
+    if (q.shadows) { l.shadow.mapSize.set(q.shadows, q.shadows); l.shadow.map?.dispose(); l.shadow.map = null }
+    gl.shadowMap.autoUpdate = !q.staticShadows
+    gl.shadowMap.needsUpdate = true
+  }, [q.shadows, q.staticShadows, gl])
   useFrame(() => {
     if (!sun.current) return
-    sun.current.position.lerp(new THREE.Vector3(...env.sunPos), 0.1)
+    SUN.set(...env.sunPos)
+    // calidad media: el mapa de sombras se recalcula si el sol se mueve y, si no, unas 15 veces por segundo
+    if (q.staticShadows && q.shadows && (sun.current.position.distanceToSquared(SUN) > 1e-4 || ++frame.current % 4 === 0)) gl.shadowMap.needsUpdate = true
+    sun.current.position.lerp(SUN, 0.1)
     sun.current.intensity = THREE.MathUtils.lerp(sun.current.intensity, env.sun + 0.15, 0.1)
     sun.current.color.lerp(env.sunColor, 0.1)
     amb.current.intensity = THREE.MathUtils.lerp(amb.current.intensity, env.ambient * 0.55, 0.1)
@@ -33,7 +50,7 @@ function Lights({ env }) {
     <>
       <ambientLight ref={amb} intensity={0.4} color="#b9c6ff" />
       <hemisphereLight ref={hemi} args={['#cfe3ff', '#40513a', 0.6]} />
-      <directionalLight ref={sun} castShadow position={env.sunPos} intensity={2} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.04}>
+      <directionalLight ref={sun} castShadow={q.shadows > 0} position={env.sunPos} intensity={2} shadow-mapSize={[q.shadows || 512, q.shadows || 512]} shadow-bias={-0.0004} shadow-normalBias={0.04}>
         <orthographicCamera attach="shadow-camera" args={[-75, 75, 75, -75, 1, 260]} />
       </directionalLight>
     </>
@@ -128,7 +145,7 @@ function Label({ k, l }) {
 }
 
 function Labels() {
-  const labels = useStore((s) => s.labels)
+  const labels = useStore((s) => s.labels && PRESETS[s.quality].labels)
   const menu = useStore((s) => s.menuOpen)
   const phase = useStore((s) => s.phase)
   if (!labels || menu || phase !== 'island') return null
@@ -162,8 +179,52 @@ function StationTags({ choice }) {
   ))
 }
 
+/** En pantallas verticales (móvil) se abre el campo de visión para que la isla no quede recortada a los lados */
+function ResponsiveFov() {
+  const camera = useThree((s) => s.camera)
+  const { width, height } = useThree((s) => s.size)
+  useEffect(() => {
+    const aspect = width / height
+    const base = 38, ref = 1.25 // por encima de este formato basta con el campo de visión original
+    const deg = THREE.MathUtils.degToRad, tan = Math.tan
+    let fov = aspect >= ref ? base : Math.min(62, (2 * Math.atan(tan(deg(base / 2)) * ref / aspect) * 180) / Math.PI)
+    // en vertical, el panel inferior ocupa más que la barra superior: se sube el encuadre un 9 % de la altura
+    const lift = aspect < 0.8 ? 0.09 : 0
+    if (lift) {
+      const full = height * (1 + 2 * lift)
+      fov = (2 * Math.atan(tan(deg(fov / 2)) * (1 + 2 * lift)) * 180) / Math.PI
+      camera.setViewOffset(width, full, 0, 2 * lift * height, width, height)
+      camera.aspect = width / full // con ventana desplazada, el formato es el de la imagen completa
+    } else { camera.clearViewOffset(); camera.aspect = aspect }
+    camera.manual = true // R3F ya no toca el formato: lo lleva este componente
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }, [camera, width, height])
+  return null
+}
+
+/** Calidad automática: si los FPS se hunden de forma sostenida, baja un nivel (nunca sube solo, para evitar vaivenes) */
+function AutoQuality() {
+  const mode = useStore((s) => s.qualityMode)
+  const phase = useStore((s) => s.phase)
+  if (mode !== 'auto' || (phase !== 'island' && phase !== 'sim')) return null
+  return (
+    <PerformanceMonitor ms={400} iterations={8} threshold={0.75} bounds={(r) => (r > 90 ? [50, 200] : [32, 200])} flipflops={Infinity}
+      onDecline={() => { const s = useStore.getState(); if (s.quality !== 'low') s.degrade(lower(s.quality)) }} />
+  )
+}
+
 export default function World({ env, params, pred, sim }) {
   const strike = useStore((s) => s.strike)
+  const quality = useStore((s) => s.quality)
+  const q = PRESETS[quality]
+  // intro, cartas y selector: la isla queda desenfocada (u oscurecida) detrás; se dibuja a menos resolución
+  const backdrop = useStore((s) => s.phase === 'intro' || s.phase === 'cards' || s.phase === 'simpick')
+  const dpr = backdrop ? 0.6 : q.dpr
+  // en calidad media y baja el fondo desenfocado se congela: un lienzo quieto apenas cuesta recomponerlo
+  const frameloop = backdrop && quality !== 'high' ? 'demand' : 'always'
+  const [glOpts] = useState(() => ({ antialias: quality !== 'low', alpha: true, powerPreference: 'high-performance' })) // fijo al crear el lienzo
+  const nightQ = Math.round(env.night * 40) / 40 // los componentes estáticos solo se repintan si la noche cambia de verdad
   const controls = useRef()
   const night = env.night
   const riders = ridersFor(pred.value)
@@ -174,23 +235,25 @@ export default function World({ env, params, pred, sim }) {
   const sails = Math.round(day * weatherF * (2 + (offday ? 6 : 1) + env.hot * 4))
   const buses = sim ? sim.buses : params.hr >= 6 && params.hr <= 23 ? (params.workingday ? 7 : 3) : 1
   // tráfico y peatones: decorado basado en el perfil horario histórico (la cifra del estimador manda en los ciclistas)
-  const cars = Math.round(carsFor(params.workingday ? trends.hourly.workday : trends.hourly.offday, params.hr, params.weathersit) * (sim ? sim.carBoost : 1))
-  const peds = Math.round(8 + 160 * clamp(day * weatherF * (offday ? 1.15 : 0.9) * (0.45 + 0.55 * clamp(params.tempC / 26))))
+  const cars = Math.round(carsFor(params.workingday ? trends.hourly.workday : trends.hourly.offday, params.hr, params.weathersit) * (sim ? sim.carBoost : 1) * q.cars)
+  const peds = Math.round((8 + 160 * clamp(day * weatherF * (offday ? 1.15 : 0.9) * (0.45 + 0.55 * clamp(params.tempC / 26)))) * q.peds)
 
   return (
-    <Canvas shadows dpr={[1, 1.75]} camera={{ position: [-30, 80, 120], fov: 38, near: 0.5, far: 600 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}>
-      <Lights env={env} />
+    <Canvas shadows dpr={dpr} frameloop={frameloop} camera={{ position: [-30, 80, 120], fov: 38, near: 0.5, far: 600 }} gl={glOpts} onCreated={({ gl, scene }) => { if (import.meta.env.DEV) { window.__gl = gl; window.__scene = scene } }}>
+      <Lights env={env} q={q} />
       <Fog env={env} />
-      <Stars radius={180} depth={60} count={2500} factor={5} fade speed={0.6} saturation={0} />
+      <ResponsiveFov />
+      <AutoQuality />
+      <Stars key={q.stars} radius={180} depth={60} count={q.stars} factor={5} fade speed={0.6} saturation={0} />
       <Shake>
-        <Diorama env={env} />
+        <Merged><Diorama env={env} /></Merged>
         <City env={env} params={params} />
-        <Landmarks env={env} />
-        <CarRoads />
-        <StreetFurniture night={night} />
-        <Cars count={cars} night={night} />
-        <Pedestrians count={peds} />
-        <Cyclists count={riders} night={night} dismount={!!sim} haloColor={sim ? sim.halo : '#7fd3ff'} />
+        <Merged><Landmarks night={nightQ} /></Merged>
+        <Merged><CarRoads /></Merged>
+        <Merged><StreetFurniture night={nightQ} /></Merged>
+        <Cars count={cars} night={night} shadows={q.figureShadows} />
+        <Pedestrians count={peds} shadows={q.figureShadows} />
+        <Cyclists count={riders} night={night} dismount={!!sim} haloColor={sim ? sim.halo : '#7fd3ff'} shadows={q.figureShadows} />
         <Pops active={!!sim} />
         <StationTags choice={sim ? sim.tags : null} />
         <Buses count={buses} night={night} />
@@ -198,7 +261,7 @@ export default function World({ env, params, pred, sim }) {
         <BeachLife crowd={crowd} />
         <Waves />
         <Surfers count={Math.round(16 * clamp(day * (params.weathersit <= 2 ? 1 : 0.35) * (0.4 + 0.6 * clamp((params.tempC - 5) / 20))))} />
-        <Gulls count={Math.round(30 * (params.weathersit >= 3 ? 0.3 : 1) * (0.25 + 0.75 * day))} />
+        <Gulls count={Math.round(30 * q.gulls * (params.weathersit >= 3 ? 0.3 : 1) * (0.25 + 0.75 * day))} />
         <Dolphins />
         <Ships night={night} />
         <Buoys night={night} />
@@ -206,7 +269,7 @@ export default function World({ env, params, pred, sim }) {
         <Plane visible={day > 0.5 && params.weathersit <= 2} />
         <SouthShore />
         <Clouds weathersit={params.weathersit} night={night} />
-        <Precipitation weathersit={params.weathersit} tempC={params.tempC} />
+        <Precipitation weathersit={params.weathersit} tempC={params.tempC} max={q.rain} />
         <Lightning active={params.weathersit === 4} strike={strike} rate={sim ? 1.8 : 1} />
         <Markers params={params} />
         <Counter pred={pred} riders={riders} />
@@ -216,10 +279,13 @@ export default function World({ env, params, pred, sim }) {
         maxPolarAngle={1.3} minPolarAngle={0.2} dollyToCursor dollySpeed={0.6} azimuthRotateSpeed={0.55} polarRotateSpeed={0.5} truckSpeed={1.4}
         onStart={() => useStore.getState().focus !== 'custom' && useStore.setState({ focus: 'custom' })} />
       <CameraRig controls={controls} />
-      <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.85} luminanceSmoothing={0.2} />
-        <Vignette eskil={false} offset={0.25} darkness={0.55} />
-      </EffectComposer>
+      {/* el viñeteado es CSS (.canvas-wrap::after): no cuesta una pasada de GPU */}
+      {/* sin posprocesado tras la intro desenfocada; al volver se monta de nuevo, ya con la resolución buena */}
+      {q.bloom && !backdrop && (
+        <EffectComposer key={`${quality}-${dpr}`} multisampling={q.msaa}>
+          <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.85} luminanceSmoothing={0.2} levels={quality === 'high' ? 8 : 5} />
+        </EffectComposer>
+      )}
     </Canvas>
   )
 }

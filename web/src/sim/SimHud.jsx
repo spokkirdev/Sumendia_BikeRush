@@ -5,6 +5,7 @@ import Icon from '../ui/Icon'
 import { LineChart, HBars, C } from '../ui/charts'
 import { useCountUp } from '../scene/Counter'
 import { ridersFor } from '../scene/Life'
+import { useCompact } from '../ui/useMedia'
 import { STEPS, N, HIST, ECON, FARE, OPTIONS, BADGES, COMPLETE_PTS, SIMULATIONS, outcome, optionLabel, stepIndex, eur, pctAbs } from './storm'
 
 const val = (v) => (typeof v === 'function' ? v() : v)
@@ -75,13 +76,19 @@ export function SimHud({ sim }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [simGo])
 
+  // pantallas compactas: las gráficas laterales no caben junto al panel narrativo; se abren con un botón
+  const compact = useCompact()
+  const [side, setSide] = useState(false)
+  useEffect(() => setSide(false), [sim.step])
+  const hasSide = ['shelter', 'decide', 'outcome'].includes(step.id)
   return (
     <>
       {flash > 0 && <div className="sim-flash" key={flash} />}
       <SimTop sim={sim} />
       <Banner sim={sim} />
       <LiveKpi sim={sim} />
-      <SidePanels sim={sim} />
+      {(!compact || side) && <SidePanels sim={sim} onClose={compact ? () => setSide(false) : null} />}
+      {compact && hasSide && !side && <button className="glass sim-charts-btn" onClick={() => setSide(true)}><Icon name="chart" size={16} /> Gráficas</button>}
       <Story sim={sim} />
     </>
   )
@@ -99,7 +106,7 @@ function SimTop({ sim }) {
         <div className="brand-sub">Simulación · {SIMULATIONS.find((s) => s.id === sim.id).title}</div>
       </div>
       <div className="glass sim-score"><Icon name="trophy" size={16} /><b>{v}</b><span>pts</span><em>{lv.name}</em></div>
-      {sim.step < STEPS.length - 1 && <button className="sim-exit" onClick={() => exit('island')}><Icon name="x" size={13} /> Salir de la simulación</button>}
+      {sim.step < STEPS.length - 1 && <button className="sim-exit" onClick={() => exit('island')}><Icon name="x" size={13} /> <span className="lbl">Salir de la simulación</span><span className="lbl-s">Salir</span></button>}
     </div>
   )
 }
@@ -159,11 +166,12 @@ function LiveKpi({ sim }) {
 }
 
 // Gráficas laterales: aparecen solo cuando aportan contexto
-function SidePanels({ sim }) {
+function SidePanels({ sim, onClose }) {
   const id = STEPS[sim.step].id
   const hours = Array.from({ length: 24 }, (_, i) => i)
   return (
-    <div className="sim-side">
+    <div className={`sim-side ${onClose ? 'sheet' : ''}`}>
+      {onClose && <button className="sim-side-close" onClick={onClose}><Icon name="x" size={14} /> Cerrar gráficas</button>}
       {(id === 'shelter') && (
         <div className="glass sim-panel" key="curve">
           <div className="sp-head"><b>El día, con y sin tormenta</b><small>Estimador · sábado, 24&nbsp;°C</small></div>
