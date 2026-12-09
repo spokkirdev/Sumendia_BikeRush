@@ -7,7 +7,7 @@
 > 3. Si el usuario expresa una preferencia o rechaza algo, anótalo en §3 con el motivo.
 > 4. Mantén el README.md coherente con lo que se diga aquí (el README es el entregable; este archivo es el cuaderno interno).
 >
-> Última revisión: 2026-12-09 · iteración 6 (modo simulación: Tormenta repentina).
+> Última revisión: 2026-12-09 · iteración 7 (repositorio git en GitHub).
 
 ---
 
@@ -143,7 +143,9 @@ node tools/audit.mjs                            # debe terminar en "OK: sin sola
 npm run build && npm run preview                # versión estática en dist/
 ```
 
-Entorno visto en el análisis: Windows 11, Node v26, `.venv` y `node_modules` ya presentes. **No es un repositorio git** (conviene inicializarlo antes de entregar si se va a subir a un repositorio).
+Entorno visto en el análisis: Windows 11, Node v26, `.venv` y `node_modules` ya presentes.
+
+**Repositorio:** https://github.com/spokkirdev/Sumendia_BikeRush (rama `main`). La raíz del repositorio es `bike-rush/`, así que el `CLAUDE.md` puntero de la carpeta padre no se sube. `.gitignore` excluye `.venv/`, `web/node_modules/`, `web/dist/`, zips, logs y `.env`. `.gitattributes` fuerza LF.
 
 ## 8. Registro de iteraciones
 
@@ -156,6 +158,7 @@ Entorno visto en el análisis: Windows 11, Node v26, `.venv` y `node_modules` ya
 | 4 | Tildes | Causa: `write_text` sin codificación en Windows (cp1252) → `�`. Arreglo: JSON en UTF-8 con escapes ASCII, stdout en UTF-8, `.editorconfig`, espacio de no separación entre cifra y unidad, revisión de cortes de línea |
 | 5 | CLAUDE.md | Creado este documento a partir del historial de prompts y de un análisis del código (2026-12-08) |
 | 6 | Modo simulación | Tras las cartas: Comenzar simulación / Visitar la isla. Selector con *Tormenta repentina* (activa) y *Ola de calor* (en desarrollo, en gris). Guion de 5 pasos (Calma, Aviso, Refugio, Decisión, Resultado) con cámara dirigida y bloqueada, temblor, destello, rayos quebrados con ramas, lluvia gradual, cielo que se oscurece poco a poco, ciclistas que aparcan y corren a los edificios, marcadores ±3, más autobuses y coches. HUD propio: marcador, aviso superior, KPI en vivo con su evolución, gráficas contextuales (curva del día con y sin tormenta, quién deja la bici, lo que está en juego, comparativa de opciones) y panel narrativo con botón de play, decisión y consecuencias. Pipeline: nuevo bloque `stormSim` (el modelo regenerado es idéntico). Botón *Simulaciones* en la isla. Arreglado de paso el bug `m.desc` → `m.goal`. Verificado con capturas headless de todos los pasos y de la isla, sin errores en consola; build y auditoría OK (2026-12-09) |
+| 7 | Repositorio | `git init` en `bike-rush/`, `.gitattributes` (LF), `.gitignore` ampliado (logs, `.env`, `.claude/settings.local.json`). Primer commit subido a GitHub: spokkirdev/Sumendia_BikeRush, rama `main` (2026-12-09) |
 
 ## 9. Pendientes y problemas conocidos
 
@@ -166,11 +169,12 @@ Entorno visto en el análisis: Windows 11, Node v26, `.venv` y `node_modules` ya
 - [ ] README → sección **"Reparto del trabajo"** sin completar (la tiene que rellenar el equipo).
 - [ ] El README habla de "Novedades de la iteración 2 y 3"; antes de entregar, conviene reducirlo al formato "breve" que pide el enunciado.
 - [ ] Cifras escritas a mano en los textos de las misiones (ver §5): validarlas si cambia el modelo.
-- [ ] Sin repositorio git ni despliegue en GitHub Pages hecho (el build está preparado con `base: './'`).
+- [ ] Despliegue en GitHub Pages sin hacer (el build está preparado con `base: './'`; el repositorio ya existe).
 - [ ] Idea sin implementar: rondas de decisión de negocio ("¿cuántas bicis despliegas…?") con puntuación de ingresos frente a bicis ociosas.
 - [ ] Rendimiento: chunk grande (`chunkSizeWarningLimit: 2000`). Vigilar en equipos modestos (sombras 2048, bloom, hasta 320 ciclistas + 70 coches + 180 peatones + 5000 gotas).
 
 ### Resuelto
+- Repositorio git creado y subido a GitHub (iteración 7).
 - Bug `m.desc` en la lista de misiones (iteración 6).
 - Tildes y ñ ilegibles en Windows (iteración 4).
 - Objetos sobre calles y costa (iteración 3, auditado).
