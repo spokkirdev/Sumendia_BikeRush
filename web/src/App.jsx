@@ -1,0 +1,253 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import World from './scene/World'
+import { environment, VIEWS } from './scene/geo'
+import CardGame from './cards/CardGame'
+import ChartsPanel from './ui/ChartsPanel'
+import { HourControl, WeatherControl, TempControl, DayControl, YearControl } from './ui/Controls'
+import Icon from './ui/Icon'
+import { useStore, MISSIONS, level, currentMission } from './store'
+import { predict, metrics, WEATHER, fmtHour } from './lib/model'
+import { SimHud, SimPicker } from './sim/SimHud'
+import { sceneFor } from './sim/storm'
+
+/** Interpola hora, temperatura y clima para que la luz y el cielo cambien con suavidad */
+function useSmoothParams(params) {
+  const [disp, setDisp] = useState({ h: params.hr, t: params.tempC, w: params.weathersit })
+  const cur = useRef(disp)
+  useEffect(() => {
+    const from = { ...cur.current }
+    let dh = params.hr - from.h
+    if (dh > 12) dh -= 24
+    if (dh < -12) dh += 24
+    // el cielo tarda más en cerrarse que el reloj en avanzar
+    const start = performance.now(), dur = Math.abs(params.weathersit - from.w) > 0.01 ? 2600 : 900
+    let raf, frame = 0
+    const tick = (now) => {
+      const k = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - k, 3)
+      const next = { h: (((from.h + dh * e) % 24) + 24) % 24, t: from.t + (params.tempC - from.t) * e, w: from.w + (params.weathersit - from.w) * e }
+      cur.current = next
+      if (frame++ % 2 === 0 || k === 1) setDisp(next)
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [params.hr, params.tempC, params.weathersit])
+  return disp
+}
+
+const describe = (p) => `${fmtHour(p.hr)} · ${p.workingday ? 'Laborable' : 'Festivo'} · ${WEATHER[p.weathersit - 1].short} · ${p.tempC} °C · ${p.yr ? 2012 : 2011}`
+
+function TopLeft() {
+  const score = useStore((s) => s.score)
+  const done = useStore((s) => s.done)
+  const [open, setOpen] = useState(false)
+  const lv = level(score)
+  const prog = lv.next ? (score - lv.from) / (lv.next - lv.from) : 1
+  return (
+    <div className="topleft">
+      <div className="brand">
+        <div className="logo-sm">BIKE<span>RUSH</span></div>
+        <div className="brand-sub">Santander · sala de mando</div>
+      </div>
+      <button className="glass levelcard" onClick={() => setOpen(!open)}>
+        <div className="lv-row"><Icon name="trophy" size={16} /><b>{score}</b><span>pts</span><em>{lv.name}</em></div>
+        <div className="lv-bar"><i style={{ width: `${prog * 100}%` }} /></div>
+        <div className="lv-next">{lv.next ? `${lv.next - score} pts para ${lv.nextName}` : 'Nivel máximo'} · <span className="nowrap">Misiones {Object.keys(done).length}/{MISSIONS.length}</span></div>
+      </button>
+      <MissionCard />
+      {open && (
+        <div className="glass missions">
+          <div className="eyebrow">Misiones</div>
+          {MISSIONS.map((m) => (
+            <div key={m.id} className={`mission ${done[m.id] ? 'ok' : ''}`}>
+              <span className="mc">{done[m.id] ? <Icon name="check" size={14} /> : null}</span>
+              <div><b>{m.title}</b><small>{m.goal}</small></div>
+              <em>+{m.pts}</em>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MissionCard() {
+  const done = useStore((s) => s.done)
+  const celebrate = useStore((s) => s.celebrate)
+  const m = currentMission(done)
+  const n = Object.keys(done).length
+  const guide = () => {
+    const st = useStore.getState()
+    st.setMenu(false)
+    if (m.view) st.setFocus(m.view)
+    if (m.marker) setTimeout(() => useStore.getState().setActiveMarker(m.marker), 900)
+  }
+  if (celebrate) {
+    return (
+      <div className="glass mission-card win" key={`w-${celebrate.id}`}>
+        <div className="mc-top"><span className="mc-tag win"><Icon name="check" size={13} /> Misión cumplida</span><span className="mc-pts">+{celebrate.pts} pts</span></div>
+        <b className="mc-title">{celebrate.title}</b>
+        <p className="mc-learn"><Icon name="info" size={14} /> {celebrate.learn}</p>
+        <div className="mc-timer"><i /></div>
+      </div>
+    )
+  }
+  if (!m) {
+    return (
+      <div className="glass mission-card done">
+        <div className="mc-top"><span className="mc-tag win"><Icon name="trophy" size={13} /> Todas las misiones</span></div>
+        <b className="mc-title">Has descubierto toda la ciudad</b>
+        <p className="mc-learn">Sigue explorando escenarios libremente o fija referencias para comparar decisiones.</p>
+      </div>
+    )
+  }
+  return (
+    <div className="glass mission-card" key={m.id}>
+      <div className="mc-top">
+        <span className="mc-tag"><Icon name="pin" size={13} /> Misión {n + 1}/{MISSIONS.length}</span>
+        <span className="mc-pts">+{m.pts} pts</span>
+      </div>
+      <b className="mc-title">{m.title}</b>
+      <div className="mc-goal"><Icon name="arrow" size={14} /> {m.goal}</div>
+      <p className="mc-hint">{m.hint}</p>
+      <div className="mc-steps">{MISSIONS.map((x) => <i key={x.id} className={done[x.id] ? 'ok' : x.id === m.id ? 'now' : ''} />)}</div>
+      {(m.view || m.marker) && <button className="btn primary sm" onClick={guide}><Icon name="map" size={14} /> Guíame</button>}
+    </div>
+  )
+}
+
+function Menu() {
+  const open = useStore((s) => s.menuOpen)
+  const setMenu = useStore((s) => s.setMenu)
+  const labels = useStore((s) => s.labels)
+  const setLabels = useStore((s) => s.setLabels)
+  return (
+    <div className="topright">
+      <div className="tr-row">
+        <button className="glass menubtn sims" onClick={() => { setMenu(false); useStore.setState({ phase: 'simpick' }) }}>
+          <Icon name="storm" size={18} /> Simulaciones
+        </button>
+        <button className={`glass menubtn ${open ? 'on' : ''}`} onClick={() => setMenu(!open)}>
+          <Icon name={open ? 'x' : 'sliders'} size={18} /> Parámetros
+        </button>
+      </div>
+      {open && (
+        <div className="glass menu">
+          <div className="menu-head"><div className="eyebrow">Escenario</div><small>Mientras este panel está abierto se ocultan los controles de la isla.</small></div>
+          <HourControl />
+          <WeatherControl />
+          <TempControl />
+          <DayControl />
+          <YearControl />
+          <label className="switch"><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /><i /> Mostrar nombres de lugares</label>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Dock({ pred }) {
+  const reference = useStore((s) => s.reference)
+  const params = useStore((s) => s.params)
+  const pin = useStore((s) => s.pinReference)
+  const reset = useStore((s) => s.resetAll)
+  const ref = predict(reference)
+  const delta = pred.value - ref.value
+  const pct = ref.value ? Math.round((delta / ref.value) * 100) : 0
+  const isRef = JSON.stringify(params) === JSON.stringify(reference)
+  const max = Math.max(pred.value, ref.value, 1)
+  return (
+    <div className="dock glass">
+      <div className="kpi">
+        <small>Escenario actual</small>
+        <b className="blue">{pred.value}<span>/h</span></b>
+        <em className="wrap">{describe(params)}</em>
+      </div>
+      <div className="kpi bars">
+        <div className="vs"><span>Actual</span><i style={{ width: `${(pred.value / max) * 100}%`, background: '#3b9cf0' }} /><b>{pred.value}</b></div>
+        <div className="vs"><span>Referencia</span><i style={{ width: `${(ref.value / max) * 100}%`, background: '#e8792c' }} /><b>{ref.value}</b></div>
+      </div>
+      <div className="kpi">
+        <small>Variación</small>
+        <b className={delta > 0 ? 'up' : delta < 0 ? 'down' : ''}>{delta > 0 ? '+' : ''}{pct}<span>%</span></b>
+        <em>{delta > 0 ? '+' : ''}{delta} bicis/h</em>
+      </div>
+      <div className="kpi model" title="Error absoluto medio en el 20 % final del histórico (datos que el modelo no vio al entrenar)">
+        <small>Modelo</small>
+        <b className="sm">Árbol de decisión</b>
+        <em>MAE ±{Math.round(metrics.mae)} bicis/h</em>
+      </div>
+      <div className="dock-actions">
+        <button className="btn primary sm" onClick={pin} disabled={isRef}><Icon name="pin" size={15} /> Fijar como referencia</button>
+        <button className="btn ghost sm" onClick={reset}><Icon name="refresh" size={15} /> Restablecer</button>
+      </div>
+    </div>
+  )
+}
+
+function Zones() {
+  const focus = useStore((s) => s.focus)
+  const setFocus = useStore((s) => s.setFocus)
+  return (
+    <div className="zones">
+      <span className="zl"><Icon name="map" size={14} /> Ir a</span>
+      {Object.entries(VIEWS).filter(([, v]) => !v.hidden).map(([k, v]) => <button key={k} className={focus === k ? 'on' : ''} onClick={() => setFocus(k)}>{v.label}</button>)}
+    </div>
+  )
+}
+
+export default function App() {
+  const phase = useStore((s) => s.phase)
+  const storeParams = useStore((s) => s.params)
+  const reference = useStore((s) => s.reference)
+  const playing = useStore((s) => s.playing)
+  const sim = useStore((s) => s.sim)
+  // en simulación la escena la dicta el guion (clima, demanda, tráfico), no los parámetros del jugador
+  const simScene = useMemo(() => (phase === 'sim' && sim ? sceneFor(sim) : null), [phase, sim])
+  const params = simScene ? simScene.params : storeParams
+  const chartsOpen = useStore((s) => s.chartsOpen)
+  const setCharts = useStore((s) => s.setCharts)
+  const complete = useStore((s) => s.complete)
+  const done = useStore((s) => s.done)
+  const pred = useMemo(() => (simScene ? { ...predict(params), value: simScene.demand } : predict(params)), [params, simScene])
+  const disp = useSmoothParams(params)
+  const env = useMemo(() => environment({ hr: Math.floor(disp.h), weathersit: disp.w, tempC: disp.t }, disp.h % 1), [disp])
+
+  // reproducir un día completo
+  useEffect(() => {
+    if (!playing) return
+    const id = setInterval(() => { const s = useStore.getState(); s.setParam('hr', (s.params.hr + 1) % 24) }, 1100)
+    return () => clearInterval(id)
+  }, [playing])
+
+  // misiones (se pueden completar en cualquier orden; la tarjeta guía por la siguiente)
+  useEffect(() => {
+    if (phase !== 'island') return
+    const ctx = { params, pred, reference, chartsOpen }
+    MISSIONS.forEach((m) => { if (m.check(ctx)) complete(m.id) })
+  }, [pred, params, reference, phase, complete, chartsOpen])
+
+
+  return (
+    <div className={`app phase-${phase}`} style={{ '--sky-top': env.skyTop, '--sky-bot': env.skyBot }}>
+      <div className="sky" />
+      <div className="canvas-wrap"><World env={env} params={params} pred={pred} sim={simScene} /></div>
+      {phase === 'island' && !useStore.getState().clean && (
+        <>
+          <TopLeft />
+          <Menu />
+          <Zones />
+          <Dock pred={pred} />
+          <button className={`glass chartsbtn ${chartsOpen ? 'on' : ''} ${currentMission(done)?.id === 'charts' ? 'guided' : ''}`} onClick={() => setCharts(!chartsOpen)}>
+            <Icon name="chart" size={18} /> Tendencias
+          </button>
+          <ChartsPanel />
+          <div className="hint-orbit">Arrastra para girar · rueda o pellizco para hacer zoom · clic en los iconos flotantes para cambiar parámetros</div>
+        </>
+      )}
+      {phase === 'simpick' && <SimPicker />}
+      {phase === 'sim' && sim && <SimHud sim={sim} />}
+      <CardGame />
+    </div>
+  )
+}
