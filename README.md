@@ -35,6 +35,23 @@ Al terminar las cartas se elige entre **Comenzar simulación** y **Visitar la is
   * Que los ocasionales abandonen más que los abonados (−52 % frente a −42 %, fines de semana de 11 a 15 h) sale del **histórico** (`trends.stormSim`).
   * La tarifa (0,15 €/min, 15 min de media), la elasticidad (−0,5) y el "efecto precio cero" (×1,5) son **supuestos de negocio**, porque el dataset no tiene precios. Están en `web/src/sim/storm.js` y se muestran en la interfaz.
 
+### Novedades de la iteración 9: rendimiento y móvil
+
+* **Calidad gráfica adaptativa.** Al arrancar se elige *Alta*, *Media* o *Baja* según el dispositivo (núcleos, memoria, pantalla táctil y GPU). Si los FPS se hunden, baja un nivel sola. También se puede fijar en *Parámetros → Calidad gráfica* o con `?q=alta|media|baja` en la URL. En todos los niveles se ven **los mismos ciclistas y las mismas cifras**: solo cambian las sombras, el resplandor, la resolución y la cantidad de decorado (peatones, coches, gaviotas, gotas).
+* **Mucho menos trabajo por fotograma**, con el mismo aspecto: de unas 1.400 llamadas de dibujo y 1,2 millones de triángulos a unas 300 y 300.000 en calidad alta (unas 200 en baja). Cómo se ha conseguido:
+  * Las piezas estáticas que comparten material (monumentos, rocas, carreteras, estaciones, mobiliario) se fusionan en una sola malla (`scene/Merged.jsx`).
+  * Autobuses, veleros y la playa pasan a ser instancias.
+  * Solo se dibujan los ciclistas, coches y peatones visibles.
+  * La sombra de las figuras pequeñas queda solo para la calidad alta.
+  * El viñeteado es CSS y el desenfoque de cristal solo se usa en calidad alta.
+  * Detrás de la intro y de las cartas, la isla se dibuja a menos resolución y, en calidad media y baja, se congela.
+* **Interfaz para móvil y tableta en vertical.** La isla manda:
+  * Arriba, una barra fina con el nivel, la misión plegada en una línea (con *Guíame*) y botones de icono.
+  * Abajo, un panel bajo con la cifra y la variación, y encima los accesos a zonas, que se deslizan.
+  * Parámetros y Tendencias se abren como hojas inferiores.
+  * En la simulación, el KPI se compacta, las gráficas se abren con un botón y el relato va en una hoja inferior.
+  * El encuadre de la cámara se adapta a la pantalla vertical.
+
 ### Textos y tildes
 
 Antes, en Windows, `analysis/pipeline.py` escribía los JSON con la codificación por defecto del sistema (cp1252). La web los lee como UTF-8, así que todas las tildes y la ñ de las cartas aparecían como `�`. Ahora el script escribe los JSON en UTF-8 y con escapes `\uXXXX` (solo ASCII), de modo que se leen bien sin importar la codificación. La consola de salida también se configura en UTF-8. El repositorio incluye un `.editorconfig` para que los editores guarden en UTF-8. Además, cifra y unidad (`13 %`, `28 °C`) van unidas por un espacio de no separación para que nunca se partan en dos líneas.
@@ -79,6 +96,8 @@ web/                       Vite + React + Three.js (React Three Fiber)
   src/cards/               Juego de cartas (Explorar)
   src/scene/               Isla 3D procedural: costa, ciudad, monumentos, ciclistas, clima
   src/scene/layout.js      Colocación sin solapes de edificios, árboles y mobiliario
+  src/scene/Merged.jsx     Fusión automática de mallas estáticas (menos llamadas de dibujo)
+  src/lib/quality.js       Niveles de calidad gráfica y detección del dispositivo
   src/ui/                  Menú de parámetros, panel de tendencias, gráficos SVG
   src/sim/                 Modo simulación: guion, cifras y supuestos (storm.js) e interfaz (SimHud.jsx)
   tools/audit.mjs          Auditoría geométrica de solapes (node tools/audit.mjs)
@@ -118,6 +137,7 @@ web/                       Vite + React + Three.js (React Three Fiber)
 * El modelo es interpolativo: fuera de los rangos observados (por ejemplo, 2013 o climas extremos) no extrapola tendencias.
 * En el modelo, "Tormenta" y "Lluvia ligera" dan la misma estimación (el árbol no separa la categoría 4, con solo 3 horas). El efecto de las decisiones de precio en la simulación se basa en supuestos de negocio explícitos, no en datos.
 * La geografía es estilizada y procedural (sin modelos 3D externos). Las posiciones son aproximadas.
+* En móviles muy modestos, la calidad *Baja* renuncia a las sombras y al resplandor nocturno para mantener la fluidez.
 
 ## Herramientas de IA usadas
 

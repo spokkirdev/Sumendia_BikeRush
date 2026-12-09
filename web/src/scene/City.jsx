@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { rng } from './geo'
+import Merged from './Merged'
 import { BUILDINGS, TREES, STATIONS, LAMPS, BENCHES } from './layout'
 
 // ---------- texturas de fachada (ventanas) generadas en canvas
@@ -227,7 +228,7 @@ export default function City({ env, params }) {
       <Trees cold={env.cold} />
       <StreetLights night={env.night} />
       <Benches />
-      <Stations yr={params.yr} />
+      <Merged key={params.yr}><Stations yr={params.yr} /></Merged>
     </group>
   )
 }

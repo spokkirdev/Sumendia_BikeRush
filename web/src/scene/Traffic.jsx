@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -40,7 +40,7 @@ function dashTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 0.55)
   return t
 }
-export function CarRoads() {
+export const CarRoads = memo(function CarRoads() {
   const dash = useMemo(dashTexture, [])
   const geos = useMemo(() => {
     const out = [{ base: ribbon(RING_ROAD, X.ringAsphalt, 0.025, true), line: ribbon(RING_ROAD, 0.07, 0.04, true), curb: ribbon(RING_ROAD, X.ringCurb, 0.018, true) }]
@@ -53,17 +53,17 @@ export function CarRoads() {
         <group key={i}>
           <mesh geometry={g.curb} receiveShadow><meshStandardMaterial color="#d8d3c8" roughness={0.95} polygonOffset polygonOffsetFactor={-1} /></mesh>
           <mesh geometry={g.base} receiveShadow><meshStandardMaterial color="#454b56" roughness={0.9} polygonOffset polygonOffsetFactor={-2} /></mesh>
-          <mesh geometry={g.line}><meshBasicMaterial map={dash} transparent color="#f1f1e6" polygonOffset polygonOffsetFactor={-3} /></mesh>
+          <mesh geometry={g.line}><meshBasicMaterial map={dash} alphaTest={0.5} color="#f1f1e6" polygonOffset polygonOffsetFactor={-3} /></mesh>
         </group>
       ))}
     </group>
   )
-}
+})
 
 // ---------- coches
 const CAR_COLORS = ['#e63946', '#f1faee', '#1d3557', '#457b9d', '#ffb703', '#2a9d8f', '#8d99ae', '#222831', '#e76f51', '#c0c5ce', '#6a4c93']
 export const MAX_CARS = 70
-export function Cars({ count, night }) {
+export function Cars({ count, night, shadows = true }) {
   const paths = useMemo(() => [makePath(RING_ROAD, true), ...STREET_PTS.map((p) => makePath(p, false))], [])
   const body = useRef(), cabin = useRef(), head = useRef(), tail = useRef()
   const geos = useMemo(() => {
@@ -93,10 +93,12 @@ export function Cars({ count, night }) {
   useFrame((_, dt) => {
     dt = Math.min(dt, 0.05)
     const meshes = [body.current, cabin.current, head.current, tail.current]
+    let hi = 0 // solo se dibujan las instancias hasta la última visible (las ocultas no pasan por la GPU)
     for (let i = 0; i < MAX_CARS; i++) {
       const c = st[i]
       c.s += ((i < count ? 1 : 0) - c.s) * Math.min(1, dt * 2)
       if (c.s < 0.02) { meshes.forEach((m) => m.setMatrixAt(i, tmp.z)); continue }
+      hi = i + 1
       const P = paths[c.pi]
       c.u += (c.dir * c.v * dt) / P.len
       if (!P.closed && (c.u > 1 || c.u < 0)) { c.dir *= -1; c.u = clamp(c.u, 0, 1) }
@@ -110,11 +112,11 @@ export function Cars({ count, night }) {
       tmp.m.compose(tmp.p, tmp.q, tmp.s)
       meshes.forEach((m) => m.setMatrixAt(i, tmp.m))
     }
-    meshes.forEach((m) => (m.instanceMatrix.needsUpdate = true))
+    meshes.forEach((m) => { m.count = hi; m.instanceMatrix.needsUpdate = true })
   })
   return (
     <group>
-      <instancedMesh ref={body} args={[geos.body, undefined, MAX_CARS]} castShadow frustumCulled={false}><meshStandardMaterial roughness={0.35} metalness={0.3} /></instancedMesh>
+      <instancedMesh ref={body} args={[geos.body, undefined, MAX_CARS]} castShadow={shadows} frustumCulled={false}><meshStandardMaterial roughness={0.35} metalness={0.3} /></instancedMesh>
       <instancedMesh ref={cabin} args={[geos.cabin, undefined, MAX_CARS]} frustumCulled={false}><meshStandardMaterial color="#1c2a3a" roughness={0.2} metalness={0.5} emissive="#ffe6a8" emissiveIntensity={night * 0.25} /></instancedMesh>
       <instancedMesh ref={head} args={[geos.head, undefined, MAX_CARS]} frustumCulled={false}><meshStandardMaterial color="#fff8e1" emissive="#fff3c4" emissiveIntensity={0.2 + night * 5} toneMapped={false} /></instancedMesh>
       <instancedMesh ref={tail} args={[geos.tail, undefined, MAX_CARS]} frustumCulled={false}><meshStandardMaterial color="#ff2d2d" emissive="#ff1a1a" emissiveIntensity={0.3 + night * 4} toneMapped={false} /></instancedMesh>
@@ -126,7 +128,7 @@ export function Cars({ count, night }) {
 const SHIRTS = ['#f94144', '#f3722c', '#f9c74f', '#90be6d', '#43aa8b', '#577590', '#ffffff', '#b5179e', '#4cc9f0', '#264653', '#e9c46a']
 const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac']
 export const MAX_PEDS = 180
-export function Pedestrians({ count }) {
+export function Pedestrians({ count, shadows = true }) {
   const paths = useMemo(() => {
     const out = []
     STREET_PTS.forEach((p) => { out.push(makePath(offsetPath(p, 1.05, false), false)); out.push(makePath(offsetPath(p, -1.05, false), false)) })
@@ -166,10 +168,12 @@ export function Pedestrians({ count }) {
   useFrame(({ clock }, dt) => {
     dt = Math.min(dt, 0.05)
     const t = clock.elapsedTime
+    let hi = 0
     for (let i = 0; i < MAX_PEDS; i++) {
       const c = st[i]
       c.s += ((i < count ? 1 : 0) - c.s) * Math.min(1, dt * 1.5)
       if (c.s < 0.02) { body.current.setMatrixAt(i, tmp.z); head.current.setMatrixAt(i, tmp.z); continue }
+      hi = i + 1
       const P = paths[c.pi]
       // de vez en cuando se paran (a mirar escaparates o el mar)
       if (c.pause > 0) c.pause -= dt
@@ -187,18 +191,19 @@ export function Pedestrians({ count }) {
       tmp.m.compose(tmp.p, tmp.q, tmp.s)
       body.current.setMatrixAt(i, tmp.m); head.current.setMatrixAt(i, tmp.m)
     }
+    body.current.count = hi; head.current.count = hi
     body.current.instanceMatrix.needsUpdate = true; head.current.instanceMatrix.needsUpdate = true
   })
   return (
     <group>
-      <instancedMesh ref={body} args={[geos.body, undefined, MAX_PEDS]} castShadow frustumCulled={false}><meshStandardMaterial roughness={0.7} /></instancedMesh>
+      <instancedMesh ref={body} args={[geos.body, undefined, MAX_PEDS]} castShadow={shadows} frustumCulled={false}><meshStandardMaterial roughness={0.7} /></instancedMesh>
       <instancedMesh ref={head} args={[geos.head, undefined, MAX_PEDS]} frustumCulled={false}><meshStandardMaterial roughness={0.6} /></instancedMesh>
     </group>
   )
 }
 
 // ---------- mobiliario urbano: semáforos y pasos de cebra en los cruces calle–carril bici
-export function StreetFurniture({ night }) {
+export const StreetFurniture = memo(function StreetFurniture({ night }) {
   const spots = useMemo(() => {
     // cruces aproximados: puntos de calle cercanos a carriles bici
     const loops = LOOPS.map((l) => curveFrom(l.pts).getSpacedPoints(160).map((v) => [v.x, v.z]))
@@ -226,7 +231,7 @@ export function StreetFurniture({ night }) {
       {spots.map((s, i) => (
         <group key={i} position={[s.p[0], 0, s.p[1]]} rotation-y={s.ang}>
           {[-1.6, 1.6].map((o) => (
-            <mesh key={o} position={[o, 0.05, 0]} rotation-x={-Math.PI / 2}><planeGeometry args={[0.6, 1.5]} /><meshBasicMaterial map={zebra} transparent polygonOffset polygonOffsetFactor={-5} /></mesh>
+            <mesh key={o} position={[o, 0.05, 0]} rotation-x={-Math.PI / 2}><planeGeometry args={[0.6, 1.5]} /><meshBasicMaterial map={zebra} alphaTest={0.5} polygonOffset polygonOffsetFactor={-5} /></mesh>
           ))}
           <mesh position={[1.9, 0.6, 0.95]}><cylinderGeometry args={[0.03, 0.03, 1.2, 5]} /><meshStandardMaterial color="#2b2f36" /></mesh>
           <mesh position={[1.9, 1.15, 0.95]}><boxGeometry args={[0.1, 0.26, 0.1]} /><meshStandardMaterial color="#1b1e23" /></mesh>
@@ -235,7 +240,7 @@ export function StreetFurniture({ night }) {
       ))}
     </group>
   )
-}
+})
 
 /** Tráfico rodado: sigue el perfil horario medio del histórico (no el estimador) */
 export function carsFor(hourlyProfile, hr, weathersit) {

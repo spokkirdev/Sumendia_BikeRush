@@ -9,6 +9,8 @@ import { useStore, MISSIONS, level, currentMission } from './store'
 import { predict, metrics, WEATHER, fmtHour } from './lib/model'
 import { SimHud, SimPicker } from './sim/SimHud'
 import { sceneFor } from './sim/storm'
+import { useCompact } from './ui/useMedia'
+import { TIER_LABEL } from './lib/quality'
 
 /** Interpola hora, temperatura y clima para que la luz y el cielo cambien con suavidad */
 function useSmoothParams(params) {
@@ -74,8 +76,11 @@ function TopLeft() {
 function MissionCard() {
   const done = useStore((s) => s.done)
   const celebrate = useStore((s) => s.celebrate)
+  const compact = useCompact()
+  const [open, setOpen] = useState(false) // en pantallas compactas la misión se muestra plegada
   const m = currentMission(done)
   const n = Object.keys(done).length
+  useEffect(() => setOpen(false), [m?.id])
   const guide = () => {
     const st = useStore.getState()
     st.setMenu(false)
@@ -101,11 +106,24 @@ function MissionCard() {
       </div>
     )
   }
+  if (compact && !open) {
+    return (
+      <div className="glass mission-card mini" key={`mini-${m.id}`}>
+        <button className="mc-mini" onClick={() => setOpen(true)} aria-label="Ver la misión">
+          <span className="mc-tag"><Icon name="pin" size={12} /> {n + 1}/{MISSIONS.length}</span>
+          <span className="mc-mini-goal">{m.goal}</span>
+          <Icon name="chevron" size={14} />
+        </button>
+        {(m.view || m.marker) && <button className="btn primary xs" onClick={guide} aria-label="Guíame"><Icon name="map" size={14} /></button>}
+      </div>
+    )
+  }
   return (
     <div className="glass mission-card" key={m.id}>
       <div className="mc-top">
         <span className="mc-tag"><Icon name="pin" size={13} /> Misión {n + 1}/{MISSIONS.length}</span>
         <span className="mc-pts">+{m.pts} pts</span>
+        {compact && <button className="mc-fold" onClick={() => setOpen(false)} aria-label="Plegar la misión"><Icon name="x" size={14} /></button>}
       </div>
       <b className="mc-title">{m.title}</b>
       <div className="mc-goal"><Icon name="arrow" size={14} /> {m.goal}</div>
@@ -124,11 +142,11 @@ function Menu() {
   return (
     <div className="topright">
       <div className="tr-row">
-        <button className="glass menubtn sims" onClick={() => { setMenu(false); useStore.setState({ phase: 'simpick' }) }}>
-          <Icon name="storm" size={18} /> Simulaciones
+        <button className="glass menubtn sims" onClick={() => { setMenu(false); useStore.setState({ phase: 'simpick' }) }} aria-label="Simulaciones">
+          <Icon name="storm" size={18} /> <span className="lbl">Simulaciones</span>
         </button>
-        <button className={`glass menubtn ${open ? 'on' : ''}`} onClick={() => setMenu(!open)}>
-          <Icon name={open ? 'x' : 'sliders'} size={18} /> Parámetros
+        <button className={`glass menubtn ${open ? 'on' : ''}`} onClick={() => setMenu(!open)} aria-label="Parámetros">
+          <Icon name={open ? 'x' : 'sliders'} size={18} /> <span className="lbl">Parámetros</span>
         </button>
       </div>
       {open && (
@@ -140,8 +158,28 @@ function Menu() {
           <DayControl />
           <YearControl />
           <label className="switch"><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /><i /> Mostrar nombres de lugares</label>
+          <QualityControl />
         </div>
       )}
+    </div>
+  )
+}
+
+/** Calidad gráfica: automática (recomendada) o fija; en automático se muestra el nivel que se está usando */
+function QualityControl() {
+  const mode = useStore((s) => s.qualityMode)
+  const quality = useStore((s) => s.quality)
+  const setMode = useStore((s) => s.setQualityMode)
+  return (
+    <div className="ctl quality">
+      <div className="ctl-head">
+        <span className="ctl-title"><Icon name="gauge" size={15} /> Calidad gráfica</span>
+        <span className="ctl-val">{TIER_LABEL[quality]}{mode === 'auto' && <em>automática</em>}</span>
+      </div>
+      <div className="seg four">
+        {['auto', 'high', 'medium', 'low'].map((k) => <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{TIER_LABEL[k]}</button>)}
+      </div>
+      <small className="ctl-note">Si la isla va a tirones, baja la calidad: se ven las mismas cifras y los mismos ciclistas, con menos sombras y efectos.</small>
     </div>
   )
 }
@@ -170,7 +208,7 @@ function Dock({ pred }) {
       <div className="kpi">
         <small>Variación</small>
         <b className={delta > 0 ? 'up' : delta < 0 ? 'down' : ''}>{delta > 0 ? '+' : ''}{pct}<span>%</span></b>
-        <em>{delta > 0 ? '+' : ''}{delta} bicis/h</em>
+        <em>{delta > 0 ? '+' : ''}{delta} bicis/h <span className="lbl-s">vs. ref. {ref.value}</span></em>
       </div>
       <div className="kpi model" title="Error absoluto medio en el 20 % final del histórico (datos que el modelo no vio al entrenar)">
         <small>Modelo</small>
@@ -178,8 +216,8 @@ function Dock({ pred }) {
         <em>MAE ±{Math.round(metrics.mae)} bicis/h</em>
       </div>
       <div className="dock-actions">
-        <button className="btn primary sm" onClick={pin} disabled={isRef}><Icon name="pin" size={15} /> Fijar como referencia</button>
-        <button className="btn ghost sm" onClick={reset}><Icon name="refresh" size={15} /> Restablecer</button>
+        <button className="btn primary sm" onClick={pin} disabled={isRef} aria-label="Fijar como referencia"><Icon name="pin" size={15} /> <span className="lbl">Fijar como referencia</span><span className="lbl-s">Fijar</span></button>
+        <button className="btn ghost sm" onClick={reset} aria-label="Restablecer"><Icon name="refresh" size={15} /> <span className="lbl">Restablecer</span></button>
       </div>
     </div>
   )
@@ -198,6 +236,7 @@ function Zones() {
 
 export default function App() {
   const phase = useStore((s) => s.phase)
+  const quality = useStore((s) => s.quality)
   const storeParams = useStore((s) => s.params)
   const reference = useStore((s) => s.reference)
   const playing = useStore((s) => s.playing)
@@ -229,7 +268,7 @@ export default function App() {
 
 
   return (
-    <div className={`app phase-${phase}`} style={{ '--sky-top': env.skyTop, '--sky-bot': env.skyBot }}>
+    <div className={`app phase-${phase} q-${quality}`} style={{ '--sky-top': env.skyTop, '--sky-bot': env.skyBot }}>
       <div className="sky" />
       <div className="canvas-wrap"><World env={env} params={params} pred={pred} sim={simScene} /></div>
       {phase === 'island' && !useStore.getState().clean && (
@@ -238,11 +277,11 @@ export default function App() {
           <Menu />
           <Zones />
           <Dock pred={pred} />
-          <button className={`glass chartsbtn ${chartsOpen ? 'on' : ''} ${currentMission(done)?.id === 'charts' ? 'guided' : ''}`} onClick={() => setCharts(!chartsOpen)}>
-            <Icon name="chart" size={18} /> Tendencias
+          <button className={`glass chartsbtn ${chartsOpen ? 'on' : ''} ${currentMission(done)?.id === 'charts' ? 'guided' : ''}`} onClick={() => setCharts(!chartsOpen)} aria-label="Tendencias">
+            <Icon name="chart" size={18} /> <span className="lbl">Tendencias</span>
           </button>
           <ChartsPanel />
-          <div className="hint-orbit">Arrastra para girar · rueda o pellizco para hacer zoom · clic en los iconos flotantes para cambiar parámetros</div>
+          <div className="hint-orbit"><span className="lbl">Arrastra para girar · rueda o pellizco para hacer zoom · clic en los iconos flotantes para cambiar parámetros</span><span className="lbl-s">Arrastra para girar · pellizca para hacer zoom · toca los iconos</span></div>
         </>
       )}
       {phase === 'simpick' && <SimPicker />}
