@@ -64,7 +64,7 @@ npm run build        # genera web/dist/ (rutas relativas, base './')
 npm run preview      # sirve dist/ en http://localhost:4173
 ```
 
-Para publicarla en GitHub Pages basta con subir el contenido de `web/dist/` a la rama `gh-pages`, o usar una Action de Pages que apunte a esa carpeta.
+El repositorio incluye una Action (`.github/workflows/deploy.yml`) que, en cada push a `main`, audita la ciudad, compila la web y la publica en GitHub Pages: https://spokkirdev.github.io/Sumendia_BikeRush/. Solo hay que activarla una vez en *Settings → Pages → Source: GitHub Actions*.
 
 ## Estructura
 

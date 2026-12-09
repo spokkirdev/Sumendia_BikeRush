@@ -59,3 +59,4 @@ if (L) {
 }
 issues.slice(0, 60).forEach((s) => console.log(s))
 console.log(issues.length ? `${issues.length} problemas` : 'OK: sin solapes')
+if (issues.length) process.exitCode = 1 // para que la Action falle si hay solapes
