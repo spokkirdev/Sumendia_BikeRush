@@ -7,7 +7,7 @@
 > 3. Si el usuario expresa una preferencia o rechaza algo, anótalo en §3 con el motivo.
 > 4. Mantén el README.md coherente con lo que se diga aquí (el README es el entregable; este archivo es el cuaderno interno).
 >
-> Última revisión: 2026-12-09 · iteración 7 (repositorio git en GitHub).
+> Última revisión: 2026-12-09 · iteración 8 (Action de GitHub Pages).
 
 ---
 
@@ -64,6 +64,7 @@ bike-rush/
   analysis/pipeline.py       Exploración → entrenamiento → validación → exportación JSON
   pyproject.toml, uv.lock, .python-version (3.12)   Entorno Python (pandas, scikit-learn, numpy)
   .editorconfig              UTF-8, LF, salto final
+  .github/workflows/deploy.yml  Action: en cada push a main → npm ci, audit, build y publicación en GitHub Pages
   README.md                  Entregable
   web/                       Vite 5 + React 18 + three 0.170 + R3F 8 + drei 9 + postprocessing + zustand 5
     vite.config.js           base './' (para GitHub Pages / abrir dist desde cualquier ruta)
@@ -109,7 +110,7 @@ bike-rush/
 - **Los JSON de `web/src/data/` se generan**, no se editan a mano. Para cambiar textos de las cartas, edita `pipeline.py` y regenera.
 - **Codificación:** `pipeline.py` escribe JSON con `json.dumps` por defecto (`ensure_ascii=True` → escapes `\uXXXX`) y `encoding="utf-8"`, y reconfigura stdout a UTF-8. No cambiar a `ensure_ascii=False` sin forzar UTF-8. Todos los archivos en UTF-8 (`.editorconfig`).
 - **Espacio de no separación** (` `) entre cifra y unidad (`13 %`, `28 °C`) en las cartas, para que no se partan.
-- **Trazado:** todo objeto urbano se coloca en `layout.js` de forma determinista (`rng(seed)`), respetando `ROADS` (semiancho `hw`), `FOOTPRINTS` y la costa. Tras cualquier cambio en `geo.js`, `layout.js`, `Landmarks.jsx` o las vías, ejecutar `node web/tools/audit.mjs` y exigir **"OK: sin solapes"**.
+- **Trazado:** todo objeto urbano se coloca en `layout.js` de forma determinista (`rng(seed)`), respetando `ROADS` (semiancho `hw`), `FOOTPRINTS` y la costa. Tras cualquier cambio en `geo.js`, `layout.js`, `Landmarks.jsx` o las vías, ejecutar `node web/tools/audit.mjs` y exigir **"OK: sin solapes"** (si hay problemas, sale con código 1 y la Action de Pages falla sin publicar).
 - **Monumento nuevo:** añadir `LANDMARKS` (nombre y posición), `FOOTPRINTS` (huella), altura de etiqueta en `LH` (`World.jsx`) y, si procede, una vista en `VIEWS`.
 - **Misión nueva:** añadir a `MISSIONS` en `store.js` con `id, title, goal, hint, marker, view, pts, learn, check(ctx)`. `ctx = { params, pred, reference, chartsOpen }`. Las misiones se pueden completar en cualquier orden; la tarjeta guía por la primera pendiente.
 - **Cámara:** `CameraControls` (drei / camera-controls). `smoothTime` 0,75 en vuelos y 0,14 al arrastrar. Límites en `setBoundary`. Giro automático lento tras 25 s sin interacción (y en intro/cartas). Distancia entre 12 y 190.
@@ -159,6 +160,7 @@ Entorno visto en el análisis: Windows 11, Node v26, `.venv` y `node_modules` ya
 | 5 | CLAUDE.md | Creado este documento a partir del historial de prompts y de un análisis del código (2026-12-08) |
 | 6 | Modo simulación | Tras las cartas: Comenzar simulación / Visitar la isla. Selector con *Tormenta repentina* (activa) y *Ola de calor* (en desarrollo, en gris). Guion de 5 pasos (Calma, Aviso, Refugio, Decisión, Resultado) con cámara dirigida y bloqueada, temblor, destello, rayos quebrados con ramas, lluvia gradual, cielo que se oscurece poco a poco, ciclistas que aparcan y corren a los edificios, marcadores ±3, más autobuses y coches. HUD propio: marcador, aviso superior, KPI en vivo con su evolución, gráficas contextuales (curva del día con y sin tormenta, quién deja la bici, lo que está en juego, comparativa de opciones) y panel narrativo con botón de play, decisión y consecuencias. Pipeline: nuevo bloque `stormSim` (el modelo regenerado es idéntico). Botón *Simulaciones* en la isla. Arreglado de paso el bug `m.desc` → `m.goal`. Verificado con capturas headless de todos los pasos y de la isla, sin errores en consola; build y auditoría OK (2026-12-09) |
 | 7 | Repositorio | `git init` en `bike-rush/`, `.gitattributes` (LF), `.gitignore` ampliado (logs, `.env`, `.claude/settings.local.json`). Primer commit subido a GitHub: spokkirdev/Sumendia_BikeRush, rama `main` (2026-12-09) |
+| 8 | GitHub Pages | `.github/workflows/deploy.yml` (Node 22: `npm ci` → `audit.mjs` → `vite build` → `deploy-pages`). `audit.mjs` devuelve código 1 si hay solapes. README actualizado con la URL de Pages. Build y auditoría verificados en local (2026-12-09) |
 
 ## 9. Pendientes y problemas conocidos
 
@@ -169,7 +171,7 @@ Entorno visto en el análisis: Windows 11, Node v26, `.venv` y `node_modules` ya
 - [ ] README → sección **"Reparto del trabajo"** sin completar (la tiene que rellenar el equipo).
 - [ ] El README habla de "Novedades de la iteración 2 y 3"; antes de entregar, conviene reducirlo al formato "breve" que pide el enunciado.
 - [ ] Cifras escritas a mano en los textos de las misiones (ver §5): validarlas si cambia el modelo.
-- [ ] Despliegue en GitHub Pages sin hacer (el build está preparado con `base: './'`; el repositorio ya existe).
+- [ ] GitHub Pages: la Action está subida, pero hay que activar *Settings → Pages → Source: GitHub Actions* (una vez; lo hace el usuario) y comprobar que la primera ejecución publica https://spokkirdev.github.io/Sumendia_BikeRush/. Todo push a `main` queda publicado; para pruebas, usar otra rama. Se puede retirar con *Unpublish site* o haciendo privado el repositorio.
 - [ ] Idea sin implementar: rondas de decisión de negocio ("¿cuántas bicis despliegas…?") con puntuación de ingresos frente a bicis ociosas.
 - [ ] Rendimiento: chunk grande (`chunkSizeWarningLimit: 2000`). Vigilar en equipos modestos (sombras 2048, bloom, hasta 320 ciclistas + 70 coches + 180 peatones + 5000 gotas).
 
