@@ -1,0 +1,10 @@
+[project]
+name = "bike-rush"
+version = "0.1.0"
+description = "Bike Rush: análisis, estimador y exportación de datos para el simulador web"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+    "numpy>=1.26",
+]
