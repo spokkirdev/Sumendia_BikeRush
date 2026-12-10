@@ -1,10 +1,28 @@
+# Python / uv
 .venv/
 __pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Web (Node / Vite)
 web/node_modules/
 web/dist/
-*.zip
-*.log
+coverage/
+
+# Sistema y editores
 .DS_Store
 Thumbs.db
-.claude/settings.local.json
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# Varios
+*.zip
+*.log
 .env
+.claude/settings.local.json
