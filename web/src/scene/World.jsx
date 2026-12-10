@@ -18,7 +18,8 @@ import Markers from './Markers'
 import Counter from './Counter'
 import { useStore } from '../store'
 import { STATIONS } from './layout'
-import { SHOTS, STEPS } from '../sim/storm'
+import { simById } from '../sim/index'
+import { HeatFx, Swimmers } from './Heat'
 import Icon from '../ui/Icon'
 
 const SUN = new THREE.Vector3()
@@ -57,6 +58,7 @@ function Lights({ env, q }) {
   )
 }
 
+const FOG_GREY = new THREE.Color('#8b97a8'), HAZE = new THREE.Color('#e6c79a'), FOG_T = new THREE.Color()
 function Fog({ env }) {
   const { scene } = useThree()
   useEffect(() => {
@@ -65,7 +67,8 @@ function Fog({ env }) {
   useFrame(() => {
     if (!scene.fog) return
     scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, env.fog, 0.05)
-    scene.fog.color.lerp(new THREE.Color(env.skyTop).lerp(new THREE.Color('#8b97a8'), 0.35), 0.05)
+    FOG_T.set(env.skyTop).lerp(FOG_GREY, 0.35).lerp(HAZE, env.heat * 0.7) // con calor, calima dorada
+    scene.fog.color.lerp(FOG_T, 0.05)
   })
   return null
 }
@@ -81,9 +84,10 @@ function CameraRig({ controls }) {
     c.setBoundary(new THREE.Box3(new THREE.Vector3(-52, -2, -42), new THREE.Vector3(62, 12, 52)))
     c.boundaryFriction = 0.2
     const touch = () => { lastTouch.current = performance.now(); c.smoothTime = 0.28 }
+    const wake = () => { lastTouch.current = performance.now() }
     c.addEventListener('controlstart', touch)
-    c.addEventListener('wake', () => (lastTouch.current = performance.now()))
-    return () => c.removeEventListener('controlstart', touch)
+    c.addEventListener('wake', wake)
+    return () => { c.removeEventListener('controlstart', touch); c.removeEventListener('wake', wake) }
   }, [controls])
   useEffect(() => {
     const c = controls.current, v = VIEWS[focus]
@@ -103,10 +107,12 @@ function CameraRig({ controls }) {
   }, [phase, controls])
   // simulación: cada paso tiene su plano; el jugador no mueve la cámara hasta terminar
   const simStep = useStore((s) => (s.phase === 'sim' && s.sim ? s.sim.step : -1))
+  const simId = useStore((s) => s.sim?.id)
   useEffect(() => {
     const c = controls.current
     if (!c || simStep < 0) return
-    const shot = SHOTS[STEPS[simStep].shot]
+    const S = simById(simId)
+    const shot = S.SHOTS[S.STEPS[simStep].shot]
     if (!shot) return
     let timer
     const go = () => { c.smoothTime = shot.smooth; c.setLookAt(...shot.pos, ...shot.target, true) }
@@ -114,7 +120,7 @@ function CameraRig({ controls }) {
     else if (shot.delay) timer = setTimeout(go, shot.delay)
     else go()
     return () => clearTimeout(timer)
-  }, [simStep, controls])
+  }, [simStep, simId, controls])
   useFrame((_, dt) => {
     const c = controls.current
     if (!c) return
@@ -153,11 +159,13 @@ function Labels() {
   return Object.entries(LANDMARKS).map(([k, l]) => <Label key={k} k={k} l={l} />)
 }
 
-/** Temblor de cámara: sacude toda la escena unos instantes (equivale a mover la cámara) */
+/** Temblor de cámara: sacude toda la escena unos instantes (equivale a mover la cámara).
+ *  Se anula si el sistema pide reducir el movimiento (mareo, sensibilidad vestibular). */
+const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 function Shake({ children }) {
   const g = useRef()
   useFrame(() => {
-    if (!g.current) return
+    if (!g.current || REDUCED_MOTION) return
     const k = Math.max(0, 1 - (performance.now() - useStore.getState().shake) / 1300)
     const a = k * k * 0.9
     g.current.position.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a * 0.6, (Math.random() - 0.5) * a)
@@ -166,11 +174,12 @@ function Shake({ children }) {
 }
 
 /** Simulación: la medida elegida aparece sobre las estaciones de bici cercanas */
-const TAG_SPOTS = STATIONS.filter((s) => Math.hypot(s.x + 2, s.z + 2) < 17).slice(0, 7)
-function StationTags({ choice }) {
+const tagSpots = (at) => STATIONS.map((s) => ({ s, d: Math.hypot(s.x - at[0], s.z - at[1]) })).filter((o) => o.d < 17).sort((a, b) => a.d - b.d).slice(0, 7).map((o) => o.s)
+function StationTags({ choice, at = [-2, -2] }) {
+  const spots = useMemo(() => tagSpots(at), [at[0], at[1]]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!choice) return null
   const free = choice.kind === 'free'
-  return TAG_SPOTS.map((s, i) => (
+  return spots.map((s, i) => (
     <Html key={i} position={[s.x, 2.1, s.z]} center zIndexRange={[25, 10]} style={{ pointerEvents: 'none' }}>
       <div className={`sim-tag ${free ? 'free' : 'discount'}`} style={{ animationDelay: `${i * 0.12}s` }}>
         <Icon name={free ? 'clock' : 'tag'} size={13} /> {free ? `${choice.x} min gratis` : `−${choice.x} %`}
@@ -231,12 +240,12 @@ export default function World({ env, params, pred, sim }) {
   const day = 1 - night
   const weatherF = [1, 1, 0.7, 0.15, 0][params.weathersit]
   const offday = params.workingday === 0
-  const crowd = clamp(day * weatherF * (0.15 + 0.85 * clamp((params.tempC - 12) / 18)) * (offday ? 1 : 0.55))
+  const crowd = sim?.crowd ?? clamp(day * weatherF * (0.15 + 0.85 * clamp((params.tempC - 12) / 18)) * (offday ? 1 : 0.55))
   const sails = Math.round(day * weatherF * (2 + (offday ? 6 : 1) + env.hot * 4))
   const buses = sim ? sim.buses : params.hr >= 6 && params.hr <= 23 ? (params.workingday ? 7 : 3) : 1
   // tráfico y peatones: decorado basado en el perfil horario histórico (la cifra del estimador manda en los ciclistas)
   const cars = Math.round(carsFor(params.workingday ? trends.hourly.workday : trends.hourly.offday, params.hr, params.weathersit) * (sim ? sim.carBoost : 1) * q.cars)
-  const peds = Math.round((8 + 160 * clamp(day * weatherF * (offday ? 1.15 : 0.9) * (0.45 + 0.55 * clamp(params.tempC / 26)))) * q.peds)
+  const peds = Math.round((8 + 160 * clamp(day * weatherF * (offday ? 1.15 : 0.9) * (0.45 + 0.55 * clamp(params.tempC / 26)))) * q.peds * (sim?.pedF ?? 1))
 
   return (
     <Canvas shadows dpr={dpr} frameloop={frameloop} camera={{ position: [-30, 80, 120], fov: 38, near: 0.5, far: 600 }} gl={glOpts} onCreated={({ gl, scene }) => { if (import.meta.env.DEV) { window.__gl = gl; window.__scene = scene } }}>
@@ -253,9 +262,11 @@ export default function World({ env, params, pred, sim }) {
         <Merged><StreetFurniture night={nightQ} /></Merged>
         <Cars count={cars} night={night} shadows={q.figureShadows} />
         <Pedestrians count={peds} shadows={q.figureShadows} />
-        <Cyclists count={riders} night={night} dismount={!!sim} haloColor={sim ? sim.halo : '#7fd3ff'} shadows={q.figureShadows} />
+        <Cyclists count={riders} night={night} dismount={!!sim} refuge={sim?.refuge} haloColor={sim ? sim.halo : '#7fd3ff'} shadows={q.figureShadows} />
         <Pops active={!!sim} />
-        <StationTags choice={sim ? sim.tags : null} />
+        <StationTags choice={sim ? sim.tags : null} at={sim?.tagsAt} />
+        {sim?.heatFx && <HeatFx level={env.heat} max={q.vapor} />}
+        {sim?.swimmers > 0 && <Swimmers count={sim.swimmers} />}
         <Buses count={buses} night={night} />
         <Boats sails={sails} night={night} />
         <BeachLife crowd={crowd} />

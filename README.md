@@ -29,11 +29,16 @@ Al terminar las cartas se elige entre **Comenzar simulación** y **Visitar la is
   3. **Refugio:** los ciclistas aparcan la bici en el carril y corren al edificio más cercano. Flotan marcadores −3 (1 ciclista ≈ 3 alquileres/h) y el KPI baja hasta 335/h (−45 %).
   4. **Decisión:** rebajar el precio (10–50 %), dar minutos gratis (5–30 min) o no hacer nada.
   5. **Consecuencias:** se revela el efecto en alquileres e ingresos, con efectos visuales (etiquetas sobre las estaciones, ciclistas que vuelven a montar con +3) y una comparativa con las demás opciones. Las insignias *Caja protegida* y *Ciudad en marcha* dan puntos.
-* **Ola de calor:** aparece en gris como *en desarrollo*.
+* **Ola de calor (*Heat Wave*, iteración 11).** El mismo formato y las mismas opciones, en la playa del Sardinero.
+  1. **Calma:** el mismo sábado a las 13:00 con 24 °C, playa llena y bicis por el paseo (612 alquileres/h).
+  2. **Aviso:** el termómetro sube a 35 °C, salta la alerta por ola de calor, sube vapor del asfalto y de la arena, y el aire se llena de calima.
+  3. **A la orilla:** los ciclistas aparcan la bici y bajan a la costa; la arena y el agua se llenan de bañistas y las calles se vacían. El KPI baja a 479/h (−22 %).
+  4. **Decisión:** las mismas tres medidas que en la tormenta.
+  5. **Consecuencias:** textos y efectos propios del calor (por ejemplo, los minutos gratis llenan otra vez el paseo con trayectos cortos a la playa, pero cada viaje corto deja de facturar).
 * **Qué es dato y qué es supuesto:**
   * La caída de la demanda sale del **estimador**: mismo escenario y solo cambia el clima.
-  * Que los ocasionales abandonen más que los abonados (−52 % frente a −42 %, fines de semana de 11 a 15 h) sale del **histórico** (`trends.stormSim`).
-  * La tarifa (0,15 €/min, 15 min de media), la elasticidad (−0,5) y el "efecto precio cero" (×1,5) son **supuestos de negocio**, porque el dataset no tiene precios. Están en `web/src/sim/storm.js` y se muestran en la interfaz.
+  * Que los ocasionales abandonen más que los abonados sale del **histórico**, fines de semana de 11 a 15 h: con lluvia, −52 % frente a −42 % (`trends.stormSim`); con calor extremo (≥ 33 °C frente a 22–29 °C, despejado), −37 % frente a −15 % (`trends.heatSim`).
+  * La tarifa (0,15 €/min, 15 min de media), la elasticidad (−0,5) y el "efecto precio cero" (×1,5) son **supuestos de negocio**, porque el dataset no tiene precios. Son los mismos en las dos simulaciones, están en `web/src/sim/common.js` y se muestran en la interfaz.
 
 ### Novedades de la iteración 9: rendimiento y móvil
 
@@ -52,13 +57,27 @@ Al terminar las cartas se elige entre **Comenzar simulación** y **Visitar la is
   * En la simulación, el KPI se compacta, las gráficas se abren con un botón y el relato va en una hoja inferior.
   * El encuadre de la cámara se adapta a la pantalla vertical.
 
+### Novedades de la iteración 12: informes PDF
+
+Un botón **Informe PDF** genera en el navegador un resumen de 3 páginas pensado para dirección, con las cifras de esa pantalla:
+
+* **Al terminar las cartas — *Claves de la demanda*.** Los 7 hallazgos del histórico, sus implicaciones para el negocio (reequilibrio de flota antes de los picos, clima, temporada, clientes y tarifas, capacidad, previsión) y 6 gráficas.
+* **En la isla, en cualquier momento — *Informe de escenario*.** Estimación con su rango probable, comparación con la referencia (avisa si la diferencia es menor que el error del modelo), curva de 24 h y un análisis de sensibilidad: cuánto cambia la demanda si cambia una sola condición.
+* **Al final de cada simulación — *Informe de simulación*.** Impacto del imprevisto, quién deja la bici, la decisión tomada, la mejor opción según la prioridad (caja o viajes), una matriz con las 9 opciones posibles, el gráfico viajes frente a ingresos y los supuestos de negocio.
+
+Todas las cifras salen del histórico, del estimador o de los supuestos declarados, y cada informe termina con el método y sus límites. La librería del PDF (jsPDF) solo se descarga al pulsar el botón.
+
+### Novedades de la iteración 13: reto de decisión periódico
+
+En la isla, bajo la misión actual, aparece la tarjeta **Reto de decisión**. Cada cierto tiempo (ahora, 1 minuto, para poder verlo) sale una pregunta nueva planteada como una decisión de negocio: dónde reforzar la flota antes de un pico, cuándo hacer mantenimiento, cuándo lanzar una promoción, qué hacer con las tarifas en una tormenta, cuánto fiarse del modelo… Se responde con el botón *Responder*, con las mismas dos cartas del juego del inicio. Si aciertas, sumas 75 puntos; después, la tarjeta muestra la cuenta atrás hasta la siguiente pregunta. Las respuestas correctas y sus cifras se calculan con el histórico, el estimador o las simulaciones.
+
 ### Textos y tildes
 
 Antes, en Windows, `analysis/pipeline.py` escribía los JSON con la codificación por defecto del sistema (cp1252). La web los lee como UTF-8, así que todas las tildes y la ñ de las cartas aparecían como `�`. Ahora el script escribe los JSON en UTF-8 y con escapes `\uXXXX` (solo ASCII), de modo que se leen bien sin importar la codificación. La consola de salida también se configura en UTF-8. El repositorio incluye un `.editorconfig` para que los editores guarden en UTF-8. Además, cifra y unidad (`13 %`, `28 °C`) van unidas por un espacio de no separación para que nunca se partan en dos líneas.
 
 ## Cómo arrancarlo
 
-Requisitos: [uv](https://docs.astral.sh/uv/) (Python) y Node.js 18 o superior.
+Requisitos: [uv](https://docs.astral.sh/uv/) (Python) y Node.js 20.19 o superior.
 
 ```bash
 # 1) Análisis + modelo (regenera web/src/data/*.json a partir de data/hour.csv)
@@ -73,6 +92,14 @@ npm run dev          # abre http://localhost:5173
 
 Los JSON ya están generados en el repositorio, así que el paso 1 solo es necesario si queréis reentrenar el modelo.
 
+Comprobaciones (las mismas que ejecuta la integración continua):
+
+```bash
+cd web
+npm run check        # lint + pruebas + auditoría de la ciudad + build
+npm test             # solo las pruebas: incluye la paridad del estimador con scikit-learn en los 18.432 escenarios posibles
+```
+
 Versión estática (por ejemplo, para GitHub Pages):
 
 ```bash
@@ -81,7 +108,7 @@ npm run build        # genera web/dist/ (rutas relativas, base './')
 npm run preview      # sirve dist/ en http://localhost:4173
 ```
 
-El repositorio incluye una Action (`.github/workflows/deploy.yml`) que, en cada push a `main`, audita la ciudad, compila la web y la publica en GitHub Pages: https://spokkirdev.github.io/Sumendia_BikeRush/. Solo hay que activarla una vez en *Settings → Pages → Source: GitHub Actions*.
+El repositorio incluye dos Actions: `ci.yml` (en cada push y pull request: lint, pruebas, auditoría de dependencias y comprobación de que los JSON publicados salen del pipeline) y `deploy.yml`, que en cada push a `main` pasa las pruebas, audita la ciudad, compila la web y la publica en GitHub Pages: https://spokkirdev.github.io/Sumendia_BikeRush/. Solo hay que activarla una vez en *Settings → Pages → Source: GitHub Actions*.
 
 ## Estructura
 
@@ -99,8 +126,13 @@ web/                       Vite + React + Three.js (React Three Fiber)
   src/scene/Merged.jsx     Fusión automática de mallas estáticas (menos llamadas de dibujo)
   src/lib/quality.js       Niveles de calidad gráfica y detección del dispositivo
   src/ui/                  Menú de parámetros, panel de tendencias, gráficos SVG
-  src/sim/                 Modo simulación: guion, cifras y supuestos (storm.js) e interfaz (SimHud.jsx)
+  src/sim/                 Modo simulación: supuestos comunes (common.js), registro (index.js),
+                           guiones y cifras (storm.js, heat.js) e interfaz (SimHud.jsx)
+  src/quiz/                Reto de decisión periódico: preguntas (questions.js) e interfaz (Quiz.jsx)
+  src/report/              Informes PDF: maquetación (pdf.js) y contenido de los tres informes (reports.js)
   tools/audit.mjs          Auditoría geométrica de solapes (node tools/audit.mjs)
+  test/                    Pruebas (Vitest): paridad del estimador, simulaciones, misiones, retos e informes
+  eslint.config.js         Reglas de lint (JavaScript y hooks de React)
 ```
 
 ## Hallazgos del análisis
@@ -136,6 +168,7 @@ web/                       Vite + React + Three.js (React Three Fiber)
 * Un árbol de decisión da una salida **escalonada**: pequeñas variaciones de temperatura pueden no cambiar la cifra o hacerla saltar.
 * El modelo es interpolativo: fuera de los rangos observados (por ejemplo, 2013 o climas extremos) no extrapola tendencias.
 * En el modelo, "Tormenta" y "Lluvia ligera" dan la misma estimación (el árbol no separa la categoría 4, con solo 3 horas). El efecto de las decisiones de precio en la simulación se basa en supuestos de negocio explícitos, no en datos.
+* Ola de calor: el estimador da 479/h a 35 °C (−22 %, en línea con el −24 % del histórico), pero a partir de 36 °C salta a 333/h porque hay muy pocas horas tan calurosas. Por eso la simulación usa 35 °C.
 * La geografía es estilizada y procedural (sin modelos 3D externos). Las posiciones son aproximadas.
 * En móviles muy modestos, la calidad *Baja* renuncia a las sombras y al resplandor nocturno para mantener la fluidez.
 

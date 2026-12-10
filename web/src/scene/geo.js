@@ -153,7 +153,7 @@ const KEYS = [
 const tmpA = new THREE.Color(), tmpB = new THREE.Color()
 const mixHex = (a, b, t) => tmpA.set(a).lerp(tmpB.set(b), t).clone()
 
-export function environment({ hr, weathersit, tempC }, frac = 0) {
+export function environment({ hr, weathersit, tempC, heat = 0 }, frac = 0) {
   const h = hr + frac
   let k = 0
   while (k < KEYS.length - 2 && KEYS[k + 1][0] <= h) k++
@@ -167,8 +167,10 @@ export function environment({ hr, weathersit, tempC }, frac = 0) {
   const g = new THREE.Color('#7d8796')
   skyTop.lerp(g, grey * 0.75).multiplyScalar(1 - dark * 0.6)
   skyBot.lerp(g, grey * 0.8).multiplyScalar(1 - dark * 0.5)
-  const sunColor = mixHex(A[3], B[3], t).lerp(new THREE.Color('#c7d0dc'), grey * 0.7)
-  const sun = lerp(A[4], B[4], t) * (1 - grey * 0.65)
+  // ola de calor: cielo blanquecino (calima) y horizonte dorado; sol más blanco y fuerte
+  if (heat > 0) { skyTop.lerp(new THREE.Color('#b4c8d6'), heat * 0.5); skyBot.lerp(new THREE.Color('#f3cf98'), heat * 0.65) }
+  const sunColor = mixHex(A[3], B[3], t).lerp(new THREE.Color('#c7d0dc'), grey * 0.7).lerp(new THREE.Color('#fff1d2'), heat * 0.6)
+  const sun = lerp(A[4], B[4], t) * (1 - grey * 0.65) * (1 + heat * 0.3)
   const ambient = lerp(A[5], B[5], t) * (1 - dark * 0.35)
   // posición del sol: amanece por el este (+x) y se pone por el oeste
   const ang = ((h - 6) / 14) * Math.PI
@@ -178,7 +180,7 @@ export function environment({ hr, weathersit, tempC }, frac = 0) {
   return {
     skyTop: `#${skyTop.getHexString()}`, skyBot: `#${skyBot.getHexString()}`,
     sunColor, sun, ambient, sunPos, night: nightF,
-    fog: W([0, 0, 0.004, 0.007, 0.011]),
+    fog: W([0, 0, 0.004, 0.007, 0.011]) + heat * 0.0028, heat,
     cold: clamp((6 - tempC) / 12), hot: clamp((tempC - 22) / 14),
     water: new THREE.Color('#1f7fa8').lerp(new THREE.Color('#0b2a4a'), nightF * 0.8).lerp(new THREE.Color('#4b5d6b'), grey * 0.5),
   }

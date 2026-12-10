@@ -11,6 +11,8 @@ Uso:  uv run python analysis/pipeline.py
 """
 from __future__ import annotations
 
+import hashlib
+import itertools
 import json
 import re
 import sys
@@ -18,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.tree import DecisionTreeRegressor
@@ -30,6 +33,9 @@ if hasattr(sys.stdout, "reconfigure"):
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "hour.csv"
 OUT = ROOT / "web" / "src" / "data"
+# Predicciones de scikit-learn para todos los escenarios que admite la interfaz: la prueba
+# web/test/model.test.js comprueba que el árbol recorrido en el navegador da exactamente lo mismo.
+PARITY = ROOT / "web" / "test" / "fixtures" / "model-parity.json"
 
 # Variables de entrada. NUNCA usamos `casual` ni `registered` (son partes de cnt).
 FEATURES = ["hr", "workingday", "weathersit", "temp", "yr"]
@@ -48,11 +54,53 @@ def r(x, n=1):
     return float(round(float(x), n))
 
 
+REQUIRED = ["dteday", "yr", "mnth", "hr", "weekday", "workingday", "weathersit", "temp", "casual", "registered", "cnt"]
+
+
+def validate(df: pd.DataFrame) -> None:
+    """Comprueba el contrato del CSV antes de entrenar. Si se cambia de fuente de datos
+    (por ejemplo, los de un cliente), un fallo aquí es mejor que un modelo silenciosamente malo."""
+    missing = [c for c in REQUIRED if c not in df.columns]
+    problems = [f"faltan columnas: {missing}"] if missing else []
+    if not missing:
+        checks = {
+            "valores vacíos": df[REQUIRED].isna().any(axis=1),
+            "hr fuera de 0–23": ~df["hr"].between(0, 23),
+            "workingday distinto de 0/1": ~df["workingday"].isin([0, 1]),
+            "weathersit fuera de 1–4": ~df["weathersit"].isin([1, 2, 3, 4]),
+            "temp fuera de 0–1 (normalizada)": ~df["temp"].between(0, 1),
+            "yr distinto de 0/1": ~df["yr"].isin([0, 1]),
+            "cnt negativo": df["cnt"] < 0,
+            "cnt distinto de casual + registered": df["cnt"] != df["casual"] + df["registered"],
+            "hora repetida (dteday, hr)": df.duplicated(["dteday", "hr"]),
+        }
+        problems += [f"{name}: {int(bad.sum())} filas" for name, bad in checks.items() if bad.any()]
+    if problems:
+        raise SystemExit(f"{DATA.name} no cumple el formato esperado:\n  - " + "\n  - ".join(problems))
+
+
 def load() -> pd.DataFrame:
     df = pd.read_csv(DATA, parse_dates=["dteday"])
+    validate(df)
     df = df.sort_values(["dteday", "hr"]).reset_index(drop=True)
     df["temp_c"] = to_c(df["temp"])
     return df
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def parity_grid(model: DecisionTreeRegressor) -> dict:
+    """Todos los escenarios posibles en la interfaz (temperaturas enteras) y la predicción de scikit-learn."""
+    temps = list(range(int(T_MIN), int(T_MAX) + 1))
+    grid = pd.DataFrame(list(itertools.product(range(24), (0, 1), (1, 2, 3, 4), temps, (0, 1))),
+                        columns=["hr", "workingday", "weathersit", "temp_c", "yr"])
+    grid["temp"] = (grid["temp_c"] - T_MIN) / (T_MAX - T_MIN)
+    pred = model.predict(grid[FEATURES])
+    return {"order": ["hr", "workingday", "weathersit", "tempC", "yr"],
+            "values": {"hr": list(range(24)), "workingday": [0, 1], "weathersit": [1, 2, 3, 4], "tempC": temps, "yr": [0, 1]},
+            "pred": [r(v) for v in pred]}
 
 
 # ---------------------------------------------------------------- tendencias
@@ -97,6 +145,18 @@ def trends(df: pd.DataFrame) -> dict:
         "casualDrop": r((rain["casual"].mean() / sun["casual"].mean() - 1) * 100),
         "registeredDrop": r((rain["registered"].mean() / sun["registered"].mean() - 1) * 100),
         "totalDrop": r((rain[TARGET].mean() / sun[TARGET].mean() - 1) * 100),
+    }
+    # Simulación "Ola de calor": quién deja la bici con calor extremo (fin de semana, 11–15 h, despejado)
+    # agradable = 22–29 °C; calor extremo = 33 °C o más
+    hw = sw[sw["weathersit"] == 1]
+    mild, hot = hw[hw["temp_c"].between(22, 29)], hw[hw["temp_c"] >= 33]
+    t["heatSim"] = {
+        "hours": [11, 15], "mild": [22, 29], "hot": 33, "nMild": int(len(mild)), "nHot": int(len(hot)),
+        "casualShareMild": r(mild["casual"].sum() / mild[TARGET].sum() * 100),
+        "casualShareHot": r(hot["casual"].sum() / hot[TARGET].sum() * 100),
+        "casualDrop": r((hot["casual"].mean() / mild["casual"].mean() - 1) * 100),
+        "registeredDrop": r((hot["registered"].mean() / mild["registered"].mean() - 1) * 100),
+        "totalDrop": r((hot[TARGET].mean() / mild[TARGET].mean() - 1) * 100),
     }
     t["overall"] = {"mean": r(df[TARGET].mean()), "max": int(df[TARGET].max()), "rows": int(len(df)),
                     "from": str(df.dteday.min().date()), "to": str(df.dteday.max().date())}
@@ -257,9 +317,14 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "model.json").write_text(json.dumps({
         **export_tree(model, Xtr, ytr),
+        # trazabilidad: con qué datos y qué versión se entrenó (sin fecha, para que el JSON sea reproducible)
+        "meta": {"dataset": DATA.name, "sha256": sha256(DATA), "rows": n, "sklearn": sklearn.__version__,
+                 "trainRows": int(len(train)), "seed": 0},
         "tempRange": [T_MIN, T_MAX], "weather": WEATHER, "metrics": metrics, "cvGrid": grid,
     }), encoding="utf-8")
     (OUT / "trends.json").write_text(json.dumps({**t, "cards": cards, "nightLow": night}), encoding="utf-8")
+    PARITY.parent.mkdir(parents=True, exist_ok=True)
+    PARITY.write_text(json.dumps(parity_grid(model), separators=(",", ":")), encoding="utf-8")
 
     print(f"Filas: {n} · train {len(train)} hasta {train.dteday.max().date()} · test {len(test)}")
     for b in metrics["baselines"]:

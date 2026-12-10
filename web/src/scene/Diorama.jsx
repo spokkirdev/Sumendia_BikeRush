@@ -33,7 +33,7 @@ function Water({ env }) {
   )
 }
 
-function SeaBody({ env }) {
+function SeaBody() {
   const geo = useMemo(() => {
     const g = new THREE.CylinderGeometry(SEA_R, SEA_R * 0.985, 5, 160, 6, true)
     const col = []
@@ -150,7 +150,7 @@ function CoastRocks() {
   const data = useMemo(() => {
     const r = rng(11), out = []
     // acantilados del norte y oeste
-    LAND_S.forEach(([x, z], i) => {
+    LAND_S.forEach(([x, z]) => {
       if (z < -14 || x < -36 || (x > 30 && z < -18)) {
         if (r() < 0.75) out.push([x + (r() - 0.5) * 1.2, WATER_Y + 0.2, z + (r() - 0.5) * 1.2, 0.6 + r() * 1.3, r() * 6])
       }
@@ -197,7 +197,7 @@ export default function Diorama({ env }) {
   return (
     <group>
       <Water env={env} />
-      <SeaBody env={env} />
+      <SeaBody />
       <Underside />
       <Landmass poly={LAND_S} top={`#${grass.getHexString()}`} />
       <Landmass poly={SOUTH_S} top={`#${grass.clone().multiplyScalar(0.92).getHexString()}`} height={3} y={-0.1} />

@@ -11,15 +11,15 @@ export const TIER_LABEL = { auto: 'Automática', high: 'Alta', medium: 'Media', 
 export const PRESETS = {
   high: {
     dpr: [1, 1.75], shadows: 2048, figureShadows: true, staticShadows: false,
-    bloom: true, msaa: 4, stars: 2500, rain: 5000, peds: 1, cars: 1, gulls: 1, labels: true, glass: true,
+    bloom: true, msaa: 4, stars: 2500, rain: 5000, vapor: 900, peds: 1, cars: 1, gulls: 1, labels: true, glass: true,
   },
   medium: {
     dpr: [1, 1.25], shadows: 1024, figureShadows: false, staticShadows: true,
-    bloom: true, msaa: 0, stars: 1400, rain: 2600, peds: 0.7, cars: 0.8, gulls: 0.6, labels: true, glass: false,
+    bloom: true, msaa: 0, stars: 1400, rain: 2600, vapor: 500, peds: 0.7, cars: 0.8, gulls: 0.6, labels: true, glass: false,
   },
   low: {
     dpr: [0.75, 1], shadows: 0, figureShadows: false, staticShadows: true,
-    bloom: false, msaa: 0, stars: 600, rain: 1200, peds: 0.4, cars: 0.55, gulls: 0.35, labels: true, glass: false,
+    bloom: false, msaa: 0, stars: 600, rain: 1200, vapor: 240, peds: 0.4, cars: 0.55, gulls: 0.35, labels: true, glass: false,
   },
 }
 
