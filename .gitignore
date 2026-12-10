@@ -26,3 +26,7 @@ desktop.ini
 *.log
 .env
 .claude/settings.local.json
+
+# Documentos internos (solo en local)
+CLAUDE.md
+REVISION.md
