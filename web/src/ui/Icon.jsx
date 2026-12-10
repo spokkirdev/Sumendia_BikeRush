@@ -26,6 +26,8 @@ const P = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   chevron: <path d="M6 9l6 6 6-6" />,
   gauge: <><path d="M4.5 17a8 8 0 1 1 15 0" /><path d="M12 13l4-4" /><circle cx="12" cy="13" r="1.2" /></>,
+  doc: <><path d="M6.5 3h7.5l4 4v14h-11.5z" /><path d="M13.5 3v4.5H18M9.5 12h5M9.5 15.5h5" /></>,
+  cards: <><rect x="3" y="6.5" width="10" height="14" rx="2" transform="rotate(-9 8 13.5)" /><rect x="11" y="4" width="10" height="14" rx="2" transform="rotate(9 16 11)" /></>,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5v.5" /></>,
 }
 

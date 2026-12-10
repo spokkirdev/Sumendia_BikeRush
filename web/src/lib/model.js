@@ -9,7 +9,8 @@ export const toNorm = (c) => (c - TMIN) / (TMAX - TMIN)
 
 const FEAT = model.features // ["hr","workingday","weathersit","temp","yr"]
 
-function leaf(p) {
+/** Hoja del árbol para un escenario (exportada para la prueba de paridad con scikit-learn) */
+export function leafOf(p) {
   const x = { hr: p.hr, workingday: p.workingday, weathersit: p.weathersit, temp: toNorm(p.tempC), yr: p.yr }
   const nodes = model.nodes
   let i = 0
@@ -22,7 +23,7 @@ function leaf(p) {
 
 /** Estimación de alquileres/hora para un escenario */
 export function predict(p) {
-  const n = leaf(p)
+  const n = leafOf(p)
   return { value: Math.max(0, Math.round(n.v)), lo: Math.round(n.lo), hi: Math.round(n.hi), n: n.n }
 }
 

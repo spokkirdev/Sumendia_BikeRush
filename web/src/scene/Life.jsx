@@ -2,9 +2,9 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { LOOPS, RING_ROAD, curveFrom, rng, clamp } from './geo'
+import { LOOPS, RING_ROAD, LAND, curveFrom, rng, clamp, inPoly } from './geo'
 import { makePath, sample } from './Traffic'
-import { BEACH, BEACH_W, beachY } from './Diorama'
+import { BEACH, BEACH_W, beachY, LAND_S } from './Diorama'
 import { BUILDINGS } from './layout'
 
 export const MAX_RIDERS = 320
@@ -78,12 +78,36 @@ function nearestShelter(x, z) {
 }
 
 /**
+ * Puntos de la orilla (ola de calor): arena del Sardinero o borde de la costa, un poco hacia dentro.
+ * w < 1 hace que la playa "tire" más que el resto de la costa.
+ */
+const COAST = (() => {
+  const out = [], n = LAND_S.length
+  for (let i = 0; i < n; i += 2) {
+    const [x, z] = LAND_S[i]
+    if (x > 34 && z > -17.5 && z < -0.5) { const t = 0.5; out.push({ x: x - 0.9 + t * (BEACH_W + 0.9), z, y: beachY(t) + 0.02, w: 0.55 }); continue }
+    const a = LAND_S[(i - 1 + n) % n], b = LAND_S[(i + 1) % n]
+    let nx = -(b[1] - a[1]), nz = b[0] - a[0]
+    const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l
+    if (!inPoly([x + nx * 0.8, z + nz * 0.8], LAND)) { nx = -nx; nz = -nz }
+    out.push({ x: x + nx * 0.8, z: z + nz * 0.8, y: 0.02, w: 1 })
+  }
+  return out
+})()
+function nearestCoast(x, z) {
+  let best = null, bc = Infinity
+  for (const c of COAST) { const k = Math.hypot(c.x - x, c.z - z) * c.w; if (k < bc) { bc = k; best = c } }
+  return best
+}
+
+/**
  * Ciclistas. Su número sigue a la estimación.
  * Con `dismount` (simulación): los que sobran no desaparecen, sino que aparcan la bici en el carril
- * y corren al edificio más cercano; si la demanda se recupera, vuelven a montar en su bici.
+ * y corren al edificio más cercano (refuge 'shelter', tormenta) o a la orilla (refuge 'coast', ola de calor);
+ * si la demanda se recupera, vuelven a montar en su bici.
  * Modos: ride (pedalea) · wait (aún pedalea, a punto de bajarse) · run (corre a refugio) · parked (refugiado) · fade (se desvanece)
  */
-export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff', shadows = true }) {
+export function Cyclists({ count, night, dismount = false, refuge = 'shelter', haloColor = '#7fd3ff', shadows = true }) {
   const loops = useMemo(sampleLoops, [])
   const bikes = useRef(), riders = useRef(), heads = useRef(), lamps = useRef(), halos = useRef(), runners = useRef()
   const geos = useMemo(() => {
@@ -95,13 +119,13 @@ export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff'
   const state = useMemo(() => {
     const r = rng(77)
     const total = loops.reduce((a, l) => a + l.len, 0)
-    return Array.from({ length: MAX_RIDERS }, (_, i) => {
+    return Array.from({ length: MAX_RIDERS }, () => {
       // reparto proporcional a la longitud de cada recorrido
       let x = r() * total, li = 0
       while (x > loops[li].len && li < loops.length - 1) { x -= loops[li].len; li++ }
       const dir = r() < 0.5 ? 1 : -1
       return { li, u: r(), dir, speed: 2.2 + r() * 1.6, lane: dir * (0.2 + r() * 0.16), s: 0, rs: 1, hs: 1, ph: r() * 10,
-        mode: 'fade', delay: 0, rx: 0, rz: 0, tx: 0, tz: 0, run: 0, bx: 0, bz: 0 }
+        mode: 'fade', delay: 0, rx: 0, rz: 0, ry: 0.02, tx: 0, tz: 0, ty: 0.02, d0: 1, run: 0, bx: 0, bz: 0 }
     })
   }, [loops])
   useLayoutEffect(() => {
@@ -153,10 +177,14 @@ export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff'
       if (st.mode === 'wait') {
         st.delay -= dt
         if (st.delay <= 0) {
-          const door = nearestShelter(tmp.p.x, tmp.p.z)
           st.mode = 'run'; st.run = 0
-          st.rx = tmp.p.x; st.rz = tmp.p.z
-          if (door) { st.tx = door[0]; st.tz = door[1] } else { const a = Math.random() * 6.28; st.tx = st.rx + Math.cos(a) * 1.5; st.tz = st.rz + Math.sin(a) * 1.5 }
+          st.rx = tmp.p.x; st.rz = tmp.p.z; st.ry = 0.02; st.ty = 0.02
+          if (refuge === 'coast') { const c = nearestCoast(tmp.p.x, tmp.p.z); st.tx = c.x; st.tz = c.z; st.ty = c.y }
+          else {
+            const door = nearestShelter(tmp.p.x, tmp.p.z)
+            if (door) { st.tx = door[0]; st.tz = door[1] } else { const a = Math.random() * 6.28; st.tx = st.rx + Math.cos(a) * 1.5; st.tz = st.rz + Math.sin(a) * 1.5 }
+          }
+          st.d0 = Math.max(0.01, Math.hypot(st.tx - st.rx, st.tz - st.rz))
           popQueue.push({ x: st.rx, z: st.rz, kind: 'down' })
         }
       }
@@ -180,10 +208,11 @@ export function Cyclists({ count, night, dismount = false, haloColor = '#7fd3ff'
         st.run += dt
         const dx = st.tx - st.rx, dz = st.tz - st.rz, dist = Math.hypot(dx, dz)
         const step = 2.4 * dt
-        if (dist <= step || st.run > 7) { st.rx = st.tx; st.rz = st.tz; st.mode = 'parked' } else { st.rx += (dx / dist) * step; st.rz += (dz / dist) * step }
+        if (dist <= step || st.run > (refuge === 'coast' ? 11 : 7)) { st.rx = st.tx; st.rz = st.tz; st.mode = 'parked' } else { st.rx += (dx / dist) * step; st.rz += (dz / dist) * step }
         st.ra = Math.atan2(-dz, dx)
+        st.ry = 0.02 + (st.ty - 0.02) * clamp(1 - dist / st.d0) // baja por la arena hacia el agua
       }
-      tmp.p.set(st.rx, 0.02 + Math.abs(Math.sin(t * 14 + st.ph)) * 0.07, st.rz)
+      tmp.p.set(st.rx, st.ry + Math.abs(Math.sin(t * 14 + st.ph)) * 0.07, st.rz)
       tmp.e.set(0, st.ra || 0, 0); tmp.q.setFromEuler(tmp.e)
       // zancada: las piernas se alternan invirtiendo la figura sobre su eje
       tmp.s.set(1.15 * st.rs, 1.15 * st.rs, 1.15 * st.rs * (Math.sin(t * 14 + st.ph) > 0 ? 1 : -1))

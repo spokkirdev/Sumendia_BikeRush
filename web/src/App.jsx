@@ -5,12 +5,16 @@ import CardGame from './cards/CardGame'
 import ChartsPanel from './ui/ChartsPanel'
 import { HourControl, WeatherControl, TempControl, DayControl, YearControl } from './ui/Controls'
 import Icon from './ui/Icon'
+import ReportButton from './ui/ReportButton'
+import { QuizCard, QuizModal, useQuiz } from './quiz/Quiz'
+import { QUIZ_PTS } from './quiz/questions'
 import { useStore, MISSIONS, level, currentMission } from './store'
 import { predict, metrics, WEATHER, fmtHour } from './lib/model'
 import { SimHud, SimPicker } from './sim/SimHud'
-import { sceneFor } from './sim/storm'
+import { simById } from './sim/index'
 import { useCompact } from './ui/useMedia'
 import { TIER_LABEL } from './lib/quality'
+import { ErrorBoundary, SceneFallback } from './ui/ErrorBoundary'
 
 /** Interpola hora, temperatura y clima para que la luz y el cielo cambien con suavidad */
 function useSmoothParams(params) {
@@ -22,7 +26,8 @@ function useSmoothParams(params) {
     if (dh > 12) dh -= 24
     if (dh < -12) dh += 24
     // el cielo tarda más en cerrarse que el reloj en avanzar
-    const start = performance.now(), dur = Math.abs(params.weathersit - from.w) > 0.01 ? 2600 : 900
+    // un salto grande de temperatura (ola de calor) también sube despacio, como un termómetro
+    const start = performance.now(), dur = Math.abs(params.weathersit - from.w) > 0.01 ? 2600 : Math.abs(params.tempC - from.t) > 6 ? 4200 : 900
     let raf, frame = 0
     const tick = (now) => {
       const k = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - k, 3)
@@ -37,6 +42,7 @@ function useSmoothParams(params) {
   return disp
 }
 
+const clamp01 = (v) => Math.min(1, Math.max(0, v))
 const describe = (p) => `${fmtHour(p.hr)} · ${p.workingday ? 'Laborable' : 'Festivo'} · ${WEATHER[p.weathersit - 1].short} · ${p.tempC} °C · ${p.yr ? 2012 : 2011}`
 
 function TopLeft() {
@@ -57,9 +63,11 @@ function TopLeft() {
         <div className="lv-next">{lv.next ? `${lv.next - score} pts para ${lv.nextName}` : 'Nivel máximo'} · <span className="nowrap">Misiones {Object.keys(done).length}/{MISSIONS.length}</span></div>
       </button>
       <MissionCard />
+      <QuizCard />
       {open && (
         <div className="glass missions">
           <div className="eyebrow">Misiones</div>
+          <QuizRow />
           {MISSIONS.map((m) => (
             <div key={m.id} className={`mission ${done[m.id] ? 'ok' : ''}`}>
               <span className="mc">{done[m.id] ? <Icon name="check" size={14} /> : null}</span>
@@ -70,6 +78,20 @@ function TopLeft() {
         </div>
       )}
     </div>
+  )
+}
+
+/** Fila del reto periódico dentro de la lista de misiones */
+function QuizRow() {
+  const { ready, left } = useQuiz()
+  const open = useStore((s) => s.openQuiz)
+  const s = Math.ceil(left / 1000)
+  return (
+    <button className={`mission quiz-row ${ready ? 'ready' : ''}`} onClick={() => ready && open()} disabled={!ready}>
+      <span className="mc">{ready ? <Icon name="play" size={12} /> : <Icon name="clock" size={12} />}</span>
+      <div><b>Reto de decisión (periódico)</b><small>{ready ? 'Nueva pregunta: pulsa para responder' : `Siguiente pregunta en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</small></div>
+      <em>+{QUIZ_PTS}</em>
+    </button>
   )
 }
 
@@ -148,6 +170,8 @@ function Menu() {
         <button className={`glass menubtn ${open ? 'on' : ''}`} onClick={() => setMenu(!open)} aria-label="Parámetros">
           <Icon name={open ? 'x' : 'sliders'} size={18} /> <span className="lbl">Parámetros</span>
         </button>
+        <ReportButton kind="island" className="glass menubtn" label="Informe PDF" size={18}
+          args={() => { const s = useStore.getState(); return { params: s.params, reference: s.reference, done: s.done, score: s.score } }} />
       </div>
       {open && (
         <div className="glass menu">
@@ -242,7 +266,7 @@ export default function App() {
   const playing = useStore((s) => s.playing)
   const sim = useStore((s) => s.sim)
   // en simulación la escena la dicta el guion (clima, demanda, tráfico), no los parámetros del jugador
-  const simScene = useMemo(() => (phase === 'sim' && sim ? sceneFor(sim) : null), [phase, sim])
+  const simScene = useMemo(() => (phase === 'sim' && sim ? simById(sim.id).sceneFor(sim) : null), [phase, sim])
   const params = simScene ? simScene.params : storeParams
   const chartsOpen = useStore((s) => s.chartsOpen)
   const setCharts = useStore((s) => s.setCharts)
@@ -250,7 +274,12 @@ export default function App() {
   const done = useStore((s) => s.done)
   const pred = useMemo(() => (simScene ? { ...predict(params), value: simScene.demand } : predict(params)), [params, simScene])
   const disp = useSmoothParams(params)
-  const env = useMemo(() => environment({ hr: Math.floor(disp.h), weathersit: disp.w, tempC: disp.t }, disp.h % 1), [disp])
+  const heatFx = !!simScene?.heatFx
+  const env = useMemo(() => {
+    // ola de calor: calima, sol más blanco y fuerte; sigue a la temperatura suavizada (sube con el termómetro)
+    const heat = heatFx ? clamp01((disp.t - 27) / 8) : 0
+    return environment({ hr: Math.floor(disp.h), weathersit: disp.w, tempC: disp.t, heat }, disp.h % 1)
+  }, [disp, heatFx])
 
   // reproducir un día completo
   useEffect(() => {
@@ -270,7 +299,8 @@ export default function App() {
   return (
     <div className={`app phase-${phase} q-${quality}`} style={{ '--sky-top': env.skyTop, '--sky-bot': env.skyBot }}>
       <div className="sky" />
-      <div className="canvas-wrap"><World env={env} params={params} pred={pred} sim={simScene} /></div>
+      <div className="canvas-wrap"><ErrorBoundary fallback={<SceneFallback />}><World env={env} params={params} pred={pred} sim={simScene} /></ErrorBoundary></div>
+      {env.heat > 0.01 && <div className="heat-veil" style={{ opacity: env.heat }} />}
       {phase === 'island' && !useStore.getState().clean && (
         <>
           <TopLeft />
@@ -281,6 +311,7 @@ export default function App() {
             <Icon name="chart" size={18} /> <span className="lbl">Tendencias</span>
           </button>
           <ChartsPanel />
+          <QuizModal />
           <div className="hint-orbit"><span className="lbl">Arrastra para girar · rueda o pellizco para hacer zoom · clic en los iconos flotantes para cambiar parámetros</span><span className="lbl-s">Arrastra para girar · pellizca para hacer zoom · toca los iconos</span></div>
         </>
       )}

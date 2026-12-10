@@ -1,5 +1,9 @@
 import { create } from 'zustand'
 import { detectTier, initialMode, saveMode } from './lib/quality'
+import { trends } from './lib/model'
+
+// cifra derivada del histórico para el texto de la misión «Viaje a 2011»
+const DROP_2011 = Math.round((1 - trends.growth.y2011 / trends.growth.y2012) * 100)
 
 export const DEFAULT_PARAMS = { hr: 13, workingday: 1, weathersit: 1, tempC: 20, yr: 1 }
 
@@ -31,7 +35,7 @@ export const MISSIONS = [
     learn: 'Nieva y los árboles y prados se escarchan. Con frío, la demanda es una fracción de la de verano.',
     check: ({ params: p }) => p.tempC <= 2 && p.weathersit >= 3 },
   { id: 'past', title: 'Viaje a 2011', goal: 'Vuelve al año de lanzamiento del servicio', hint: 'Toca el icono Año sobre las lomas del oeste.', marker: 'yr', view: 'overview', pts: 50,
-    learn: 'En 2011 había la mitad de estaciones y la demanda media era un 38 % menor: el servicio aún se estaba dando a conocer.',
+    learn: `En 2011 había la mitad de estaciones y la demanda media era un ${DROP_2011}\u00a0% menor: el servicio aún se estaba dando a conocer.`,
     check: ({ params: p }) => p.yr === 0 },
   { id: 'charts', title: 'Analista', goal: 'Abre el panel de tendencias', hint: 'Botón Tendencias, abajo a la derecha.', marker: null, view: null, pts: 25,
     learn: 'Ahí tienes las curvas del histórico, la de tu escenario y el error del modelo.',
@@ -75,7 +79,7 @@ export const useStore = create((set, get) => ({
   focus: 'overview',
   setFocus: (focus) => set({ focus }),
 
-  // ---------- modo simulación (guion por pasos; ver src/sim/storm.js)
+  // ---------- modo simulación (guion por pasos; ver src/sim/index.js, storm.js y heat.js)
   sim: null, // { id, step, ready, choice, result, gained }
   simAwards: {}, // premios ya cobrados: { 'storm:complete': true, 'storm:cash': true, ... }
   shake: 0, // marca de tiempo del último temblor de cámara
@@ -96,15 +100,26 @@ export const useStore = create((set, get) => ({
   triggerShake: () => set({ shake: performance.now() }),
   triggerStrike: () => set((s) => ({ strike: s.strike + 1 })),
 
+  // ---------- reto de decisión periódico (isla; preguntas en src/quiz/questions.js)
+  quizAt: 0, // momento (ms) en que se desbloquea el siguiente reto; 0 = disponible ya
+  quizN: 0, // retos respondidos (y posición de la siguiente pregunta)
+  quizHits: 0,
+  quizLast: null, // { ok, pts } del último reto
+  quizOpen: false,
+  openQuiz: () => set({ quizOpen: true, menuOpen: false, activeMarker: null }),
+  closeQuiz: () => set({ quizOpen: false }),
+  answerQuiz: (ok, pts, every) => set((s) => ({
+    score: s.score + (ok ? pts : 0), quizN: s.quizN + 1, quizHits: s.quizHits + (ok ? 1 : 0),
+    quizAt: Date.now() + every, quizLast: { ok, pts: ok ? pts : 0 },
+  })),
+
   done: {},
-  toasts: [],
   celebrate: null,
   complete: (id) => {
     const s = get()
     if (s.done[id]) return
     const m = MISSIONS.find((x) => x.id === id)
-    set({ done: { ...s.done, [id]: true }, score: s.score + m.pts, toasts: [...s.toasts, { id: Date.now() + id, m }], celebrate: m })
-    setTimeout(() => set((st) => ({ toasts: st.toasts.slice(1) })), 4200)
+    set({ done: { ...s.done, [id]: true }, score: s.score + m.pts, celebrate: m })
     setTimeout(() => set((st) => (st.celebrate === m ? { celebrate: null } : {})), 6500)
   },
 }))

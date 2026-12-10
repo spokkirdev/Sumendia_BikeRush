@@ -33,7 +33,9 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - run: npm ci
-      - run: node tools/audit.mjs # falla si hay objetos solapados en la ciudad
+      - run: npm run lint
+      - run: npm test # no se publica nada si falla una prueba (p. ej. la paridad del estimador)
+      - run: npm run audit:city # falla si hay objetos solapados en la ciudad
       - run: npm run build
 
       - uses: actions/upload-pages-artifact@v3

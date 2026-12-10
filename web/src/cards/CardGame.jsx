@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { trends, metrics } from '../lib/model'
 import Icon from '../ui/Icon'
+import ReportButton from '../ui/ReportButton'
 import { LineChart, BarChart, HBars, C } from '../ui/charts'
 
 const BASE = 100
 const FEAT_ES = { hr: 'Hora', temp: 'Temperatura', yr: 'Año', workingday: 'Tipo de jornada', weathersit: 'Clima' }
 
-function CardChart({ kind }) {
+export function CardChart({ kind }) {
   const h = trends.hourly
   switch (kind) {
     case 'hourly-workday': {
@@ -32,6 +33,35 @@ function CardChart({ kind }) {
       return <HBars unit=" %" items={metrics.importance.map((d) => ({ label: FEAT_ES[d.feature], value: d.value }))} color={C.teal} />
     default: return null
   }
+}
+
+/** Las dos cartas de una ronda (también las usa el reto periódico de la isla) */
+export function TwoCards({ icon, options, pick, choose, labels = ['Verdad', 'Falso'] }) {
+  return (
+    <div className="cards">
+      {options.map(([kind, text], k) => {
+        const state = !pick ? '' : kind === 'correct' ? 'is-correct' : 'is-wrong'
+        const chosen = pick === kind
+        return (
+          <button key={kind} className={`card ${pick ? 'flipped' : ''} ${state} ${chosen ? 'chosen' : ''}`} style={{ animationDelay: `${k * 0.12}s` }} onClick={() => choose(kind)}>
+            <div className="card-inner">
+              <div className="face front">
+                <span className="corner">{k === 0 ? 'A' : 'B'}</span>
+                <Icon name={icon} size={30} className="ficon" />
+                <p>{text}</p>
+                <span className="hint">Elegir esta carta</span>
+              </div>
+              <div className="face back">
+                <span className="badge">{kind === 'correct' ? <><Icon name="check" size={16} /> {labels[0]}</> : <><Icon name="x" size={16} /> {labels[1]}</>}</span>
+                <p>{text}</p>
+                {chosen && <span className="you">Tu elección</span>}
+              </div>
+            </div>
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 function shuffle(cards) {
@@ -104,6 +134,8 @@ export default function CardGame() {
               <Icon name="arrow" size={18} />
             </button>
           </div>
+          <ReportButton kind="cards" className="btn ghost summary-report" label="Descargar el resumen en PDF"
+            args={() => ({ hits, total: rounds.length, score: useStore.getState().score })} />
         </div>
       </div>
     )
@@ -144,29 +176,7 @@ export default function CardGame() {
             <h2>{r.question}</h2>
           </div>
         </div>
-        <div className="cards" key={i}>
-          {options.map(([kind, text], k) => {
-            const state = !pick ? '' : kind === 'correct' ? 'is-correct' : 'is-wrong'
-            const chosen = pick === kind
-            return (
-              <button key={kind} className={`card ${pick ? 'flipped' : ''} ${state} ${chosen ? 'chosen' : ''}`} style={{ animationDelay: `${k * 0.12}s` }} onClick={() => choose(kind)}>
-                <div className="card-inner">
-                  <div className="face front">
-                    <span className="corner">{k === 0 ? 'A' : 'B'}</span>
-                    <Icon name={r.icon} size={30} className="ficon" />
-                    <p>{text}</p>
-                    <span className="hint">Elegir esta carta</span>
-                  </div>
-                  <div className="face back">
-                    <span className="badge">{kind === 'correct' ? <><Icon name="check" size={16} /> Verdad</> : <><Icon name="x" size={16} /> Falso</>}</span>
-                    <p>{text}</p>
-                    {chosen && <span className="you">Tu elección</span>}
-                  </div>
-                </div>
-              </button>
-            )
-          })}
-        </div>
+        <TwoCards key={i} icon={r.icon} options={options} pick={pick} choose={choose} />
         {pick && (
           <div className={`feedback ${pick}`}>
             <div className="fb-head">
