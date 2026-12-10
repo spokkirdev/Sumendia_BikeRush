@@ -38,7 +38,7 @@ jobs:
       - run: npm run audit:city # falla si hay objetos solapados en la ciudad
       - run: npm run build
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
 
