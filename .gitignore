@@ -28,5 +28,4 @@ desktop.ini
 .claude/settings.local.json
 
 # Documentos internos (solo en local)
-CLAUDE.md
-REVISION.md
+*.local.md

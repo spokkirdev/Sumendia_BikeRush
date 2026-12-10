@@ -61,7 +61,7 @@ describe.each(Object.keys(SIMS))('simulación %s', (id) => {
   })
 })
 
-describe('cifras documentadas de las simulaciones (CLAUDE.md §6)', () => {
+describe('cifras documentadas de las simulaciones (CLAUDE.local.md §6)', () => {
   it('tormenta: 612 → 335 alquileres/h', () => { expect(SIMS.storm.N.ref).toBe(612); expect(SIMS.storm.N.hit).toBe(335) })
   it('ola de calor: 612 → 479 alquileres/h', () => { expect(SIMS.heat.N.ref).toBe(612); expect(SIMS.heat.N.hit).toBe(479) })
 })
