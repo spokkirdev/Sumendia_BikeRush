@@ -23,11 +23,8 @@ export function ribbon(points, width, y = 0, closed = true) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 2 }, () => [0, 1, 0]).flat(), 3)) // cinta plana: normales hacia arriba
   g.setIndex(idx)
-  g.computeVertexNormals()
-  // asegurar normales hacia arriba
-  const nr = g.attributes.normal
-  for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 1, 0)
   return g
 }
 

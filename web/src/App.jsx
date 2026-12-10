@@ -6,10 +6,10 @@ import ChartsPanel from './ui/ChartsPanel'
 import { HourControl, WeatherControl, TempControl, DayControl, YearControl } from './ui/Controls'
 import Icon from './ui/Icon'
 import ReportButton from './ui/ReportButton'
-import { QuizCard, QuizModal, useQuiz } from './quiz/Quiz'
+import { QuizCard, QuizModal, useQuiz, mmss } from './quiz/Quiz'
 import { QUIZ_PTS } from './quiz/questions'
 import { useStore, MISSIONS, level, currentMission } from './store'
-import { predict, metrics, WEATHER, fmtHour } from './lib/model'
+import { predict, metrics, vsReference, WEATHER, fmtHour } from './lib/model'
 import { SimHud, SimPicker } from './sim/SimHud'
 import { simById } from './sim/index'
 import { useCompact } from './ui/useMedia'
@@ -85,11 +85,10 @@ function TopLeft() {
 function QuizRow() {
   const { ready, left } = useQuiz()
   const open = useStore((s) => s.openQuiz)
-  const s = Math.ceil(left / 1000)
   return (
     <button className={`mission quiz-row ${ready ? 'ready' : ''}`} onClick={() => ready && open()} disabled={!ready}>
       <span className="mc">{ready ? <Icon name="play" size={12} /> : <Icon name="clock" size={12} />}</span>
-      <div><b>Reto de decisión (periódico)</b><small>{ready ? 'Nueva pregunta: pulsa para responder' : `Siguiente pregunta en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</small></div>
+      <div><b>Reto de decisión (periódico)</b><small>{ready ? 'Nueva pregunta: pulsa para responder' : `Siguiente pregunta en ${mmss(left)}`}</small></div>
       <em>+{QUIZ_PTS}</em>
     </button>
   )
@@ -213,9 +212,7 @@ function Dock({ pred }) {
   const params = useStore((s) => s.params)
   const pin = useStore((s) => s.pinReference)
   const reset = useStore((s) => s.resetAll)
-  const ref = predict(reference)
-  const delta = pred.value - ref.value
-  const pct = ref.value ? Math.round((delta / ref.value) * 100) : 0
+  const { ref, delta, pct } = vsReference(pred, reference)
   const isRef = JSON.stringify(params) === JSON.stringify(reference)
   const max = Math.max(pred.value, ref.value, 1)
   return (
@@ -294,7 +291,6 @@ export default function App() {
     const ctx = { params, pred, reference, chartsOpen }
     MISSIONS.forEach((m) => { if (m.check(ctx)) complete(m.id) })
   }, [pred, params, reference, phase, complete, chartsOpen])
-
 
   return (
     <div className={`app phase-${phase} q-${quality}`} style={{ '--sky-top': env.skyTop, '--sky-bot': env.skyBot }}>

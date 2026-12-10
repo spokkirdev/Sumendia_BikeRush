@@ -104,6 +104,17 @@ def parity_grid(model: DecisionTreeRegressor) -> dict:
 
 
 # ---------------------------------------------------------------- tendencias
+def casual_share(d: pd.DataFrame) -> float:
+    """% de los viajes que hacen los usuarios ocasionales."""
+    return r(d["casual"].sum() / d[TARGET].sum() * 100)
+
+
+def drops(ref: pd.DataFrame, hit: pd.DataFrame) -> dict:
+    """Variación media (%) de ocasionales, abonados y total entre la situación de referencia y el imprevisto."""
+    return {f"{k}Drop": r((hit[c].mean() / ref[c].mean() - 1) * 100)
+            for k, c in (("casual", "casual"), ("registered", "registered"), ("total", TARGET))}
+
+
 def trends(df: pd.DataFrame) -> dict:
     t: dict = {}
     hw = df.groupby(["workingday", "hr"])[TARGET].mean().unstack(0)
@@ -140,11 +151,7 @@ def trends(df: pd.DataFrame) -> dict:
     sun, rain = sw[sw["weathersit"] == 1], sw[sw["weathersit"] >= 3]
     t["stormSim"] = {
         "hours": [11, 15], "nSun": int(len(sun)), "nRain": int(len(rain)),
-        "casualShareSun": r(sun["casual"].sum() / sun[TARGET].sum() * 100),
-        "casualShareRain": r(rain["casual"].sum() / rain[TARGET].sum() * 100),
-        "casualDrop": r((rain["casual"].mean() / sun["casual"].mean() - 1) * 100),
-        "registeredDrop": r((rain["registered"].mean() / sun["registered"].mean() - 1) * 100),
-        "totalDrop": r((rain[TARGET].mean() / sun[TARGET].mean() - 1) * 100),
+        "casualShareSun": casual_share(sun), "casualShareRain": casual_share(rain), **drops(sun, rain),
     }
     # Simulación "Ola de calor": quién deja la bici con calor extremo (fin de semana, 11–15 h, despejado)
     # agradable = 22–29 °C; calor extremo = 33 °C o más
@@ -152,11 +159,7 @@ def trends(df: pd.DataFrame) -> dict:
     mild, hot = hw[hw["temp_c"].between(22, 29)], hw[hw["temp_c"] >= 33]
     t["heatSim"] = {
         "hours": [11, 15], "mild": [22, 29], "hot": 33, "nMild": int(len(mild)), "nHot": int(len(hot)),
-        "casualShareMild": r(mild["casual"].sum() / mild[TARGET].sum() * 100),
-        "casualShareHot": r(hot["casual"].sum() / hot[TARGET].sum() * 100),
-        "casualDrop": r((hot["casual"].mean() / mild["casual"].mean() - 1) * 100),
-        "registeredDrop": r((hot["registered"].mean() / mild["registered"].mean() - 1) * 100),
-        "totalDrop": r((hot[TARGET].mean() / mild[TARGET].mean() - 1) * 100),
+        "casualShareMild": casual_share(mild), "casualShareHot": casual_share(hot), **drops(mild, hot),
     }
     t["overall"] = {"mean": r(df[TARGET].mean()), "max": int(df[TARGET].max()), "rows": int(len(df)),
                     "from": str(df.dteday.min().date()), "to": str(df.dteday.max().date())}

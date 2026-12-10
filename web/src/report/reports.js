@@ -5,16 +5,13 @@ import { predict, predictDay, trends, metrics, WEATHER, fmtHour } from '../lib/m
 import { MISSIONS, level } from '../store'
 import { SIMS, SIMULATIONS } from '../sim/index'
 import { ECON, FARE, optionLabel } from '../sim/common'
+import { NB, n0, signed, spct } from '../lib/format'
 
-const NB = ' '
-const n0 = (v) => Math.round(v).toLocaleString('es-ES')
 const dec = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 2 })
-const sgn = (v) => (v > 0 ? '+' : v < 0 ? '−' : '')
-const pc = (v) => `${sgn(Math.round(v))}${Math.abs(Math.round(v))}${NB}%`
-const sg = (v) => `${sgn(Math.round(v))}${n0(Math.abs(v))}`
 const eu = (v) => `${n0(v)}${NB}€`
 const deg = (v) => `${v}${NB}°C`
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+const low = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 const sum = (a) => a.reduce((s, v) => s + v, 0)
 const argmax = (a) => a.indexOf(Math.max(...a))
 const argmin = (a) => a.indexOf(Math.min(...a))
@@ -57,7 +54,7 @@ export function cardsReport({ hits, total, score }) {
   r.kpis([
     { label: 'Demanda media', value: `${n0(trends.overall.mean)}/h`, sub: `alquileres por hora; récord de ${n0(trends.overall.max)}` },
     { label: 'Hora punta', value: fmtHour(h.hours[pW]), sub: `${n0(h.workday[pW])} alquileres/h en día laborable`, color: COL.orange },
-    { label: 'Crecimiento anual', value: pc(trends.growth.pct), sub: `de ${n0(trends.growth.y2011)} a ${n0(trends.growth.y2012)} alquileres/h entre 2011 y 2012`, color: COL.green },
+    { label: 'Crecimiento anual', value: spct(trends.growth.pct), sub: `de ${n0(trends.growth.y2011)} a ${n0(trends.growth.y2012)} alquileres/h entre 2011 y 2012`, color: COL.green },
     { label: 'Fiabilidad', value: `±${MAE}/h`, sub: 'error medio del estimador con datos que no vio al entrenar', color: COL.teal },
   ])
 
@@ -105,10 +102,12 @@ export function cardsReport({ hits, total, score }) {
 // ================================================================ 2 · Isla (escenario libre)
 export function islandReport({ params: p, reference, done, score }) {
   const cur = predict(p), ref = predict(reference)
-  const same = ['hr', 'workingday', 'weathersit', 'tempC', 'yr'].every((k) => p[k] === reference[k])
+  const sameAs = (keys) => keys.every((k) => p[k] === reference[k])
+  const same = sameAs(['hr', 'workingday', 'weathersit', 'tempC', 'yr'])
   const day = predictDay(p), dayRef = predictDay(reference)
   const pk = argmax(day), lo = argmin(day)
   const delta = cur.value - ref.value, dPct = ref.value ? (delta / ref.value) * 100 : 0
+  const vsCur = (v) => spct(((v - cur.value) / Math.max(cur.value, 1)) * 100) // variación frente al escenario actual
 
   // sensibilidad: cambia un solo factor y deja el resto como en el escenario actual
   const v = (k, val) => predict({ ...p, [k]: val }).value
@@ -135,23 +134,23 @@ export function islandReport({ params: p, reference, done, score }) {
   r.kpis([
     { label: 'Demanda estimada', value: `${n0(cur.value)}/h`, sub: `rango probable ${n0(cur.lo)}–${n0(cur.hi)} alquileres/h` },
     { label: 'Referencia', value: `${n0(ref.value)}/h`, sub: same ? 'igual que el escenario actual' : describe(reference), color: COL.orange },
-    { label: 'Variación', value: same ? '—' : pc(dPct), sub: same ? 'fija otra referencia para comparar' : `${sg(delta)} alquileres/h frente a la referencia`, color: delta > 0 ? COL.green : delta < 0 ? COL.red : COL.ink },
+    { label: 'Variación', value: same ? '—' : spct(dPct), sub: same ? 'fija otra referencia para comparar' : `${signed(delta)} alquileres/h frente a la referencia`, color: delta > 0 ? COL.green : delta < 0 ? COL.red : COL.ink },
     { label: 'Día completo', value: n0(sum(day)), sub: 'alquileres en 24 h con estas condiciones', color: COL.teal },
   ])
 
   r.section('Resumen ejecutivo', 'Lo esencial')
   const bl = [`**Estimación.** Con ${describe(p)}, el estimador prevé **${n0(cur.value)} alquileres/h** (rango probable ${n0(cur.lo)}–${n0(cur.hi)}).`]
   if (same) bl.push('**Comparación.** La referencia coincide con el escenario actual. En la isla, pulsa «Fijar como referencia», cambia una condición y vuelve a descargar el informe para ver la diferencia.')
-  else bl.push(`**Frente a la referencia** (${describe(reference)}: ${n0(ref.value)}/h), la demanda ${delta >= 0 ? 'sube' : 'baja'} **${pc(dPct)}** (${sg(delta)} alquileres/h).${Math.abs(delta) < MAE ? ` La diferencia es menor que el error medio del modelo (±${MAE}): tómala como orientativa.` : ''}`)
+  else bl.push(`**Frente a la referencia** (${describe(reference)}: ${n0(ref.value)}/h), la demanda ${delta >= 0 ? 'sube' : 'baja'} **${spct(dPct)}** (${signed(delta)} alquileres/h).${Math.abs(delta) < MAE ? ` La diferencia es menor que el error medio del modelo (±${MAE}): tómala como orientativa.` : ''}`)
   bl.push(`**El día.** Con estas condiciones, la demanda máxima llega a las ${fmtHour(pk)} (${n0(day[pk])}/h) y la mínima, a las ${fmtHour(lo)} (${n0(day[lo])}/h).`)
-  if (!(up && up.value > cur.value)) bl.push('**Sin margen al alza.** Para esta hora, ninguna otra temperatura, clima o tipo de jornada daría más demanda que el escenario actual.')
-  if (up && up.value > cur.value) bl.push(`**Lo que más la subiría** sin cambiar la hora: ${up.phrase}, ${n0(up.value)}/h (${pc(((up.value - cur.value) / Math.max(cur.value, 1)) * 100)}).`)
-  if (down && down.value < cur.value) bl.push(`**Lo que más la hundiría:** ${down.phrase}, ${n0(down.value)}/h (${pc(((down.value - cur.value) / Math.max(cur.value, 1)) * 100)}).`)
+  if (up && up.value > cur.value) bl.push(`**Lo que más la subiría** sin cambiar la hora: ${up.phrase}, ${n0(up.value)}/h (${vsCur(up.value)}).`)
+  else bl.push('**Sin margen al alza.** Para esta hora, ninguna otra temperatura, clima o tipo de jornada daría más demanda que el escenario actual.')
+  if (down && down.value < cur.value) bl.push(`**Lo que más la hundiría:** ${down.phrase}, ${n0(down.value)}/h (${vsCur(down.value)}).`)
   r.bullets(bl)
   r.callout(`En este escenario, lo que más mueve la demanda es **${ranked[0].name}** (de ${n0(ranked[0].min)} a ${n0(ranked[0].max)} alquileres/h), seguido de **${ranked[1].name}** (de ${n0(ranked[1].min)} a ${n0(ranked[1].max)}). Son las dos variables en torno a las que conviene planificar flota y personal.`, { title: 'Lectura para dirección', color: COL.orange })
 
   // si la referencia solo cambia la hora, las dos curvas coinciden: se marca su hora en vez de repetir la curva
-  const onlyHr = !same && ['workingday', 'weathersit', 'tempC', 'yr'].every((k) => p[k] === reference[k])
+  const onlyHr = !same && sameAs(['workingday', 'weathersit', 'tempC', 'yr'])
   const markers = [{ i: p.hr, label: `Ahora · ${n0(cur.value)}/h`, color: COL.blue }, ...(onlyHr ? [{ i: reference.hr, label: `Referencia · ${n0(ref.value)}/h`, color: COL.orange }] : [])]
   r.figures([{ title: 'La demanda a lo largo del día', sub: same ? 'Estimador · resto de condiciones fijas' : onlyHr ? 'Estimador · la referencia solo cambia la hora, así que comparte la curva' : 'Estimador · escenario actual frente a la referencia (resto de condiciones fijas en cada uno)',
     draw: r.lineChart({ labels: day.map((_, i) => i), fmtX: (l) => `${l}h`, markers,
@@ -163,7 +162,7 @@ export function islandReport({ params: p, reference, done, score }) {
   const rows = []
   F.filter((f) => f.key !== 'hr').forEach((f) => f.vars.forEach((x, i) => rows.push({
     hl: x.cur,
-    cells: [i === 0 ? f.label : '', `${x.lab}${x.cur ? ' (actual)' : ''}`, n0(x.value), x.cur ? '—' : sg(x.value - cur.value), x.cur ? '—' : pc(((x.value - cur.value) / Math.max(cur.value, 1)) * 100)],
+    cells: [i === 0 ? f.label : '', `${x.lab}${x.cur ? ' (actual)' : ''}`, n0(x.value), x.cur ? '—' : signed(x.value - cur.value), x.cur ? '—' : vsCur(x.value)],
     colors: [COL.ink, COL.text, COL.text, x.value > cur.value ? COL.green : x.value < cur.value ? COL.red : COL.text, x.value > cur.value ? COL.green : x.value < cur.value ? COL.red : COL.text],
   })))
   r.table([{ h: 'Factor', w: 0.18, bold: true }, { h: 'Valor', w: 0.3 }, { h: 'Alquileres/h', w: 0.18, align: 'right' }, { h: 'Diferencia', w: 0.17, align: 'right' }, { h: 'Variación', w: 0.17, align: 'right' }], rows)
@@ -193,12 +192,12 @@ export function simReport({ id, result: me }) {
   const r = new Report({
     title: `Simulación: ${info.title}`,
     subtitle: R.situation,
-    tag: 'Informe de simulación', file: `bike-rush-simulacion-${id === 'heat' ? 'ola-de-calor' : 'tormenta'}-${stamp()}.pdf`,
+    tag: 'Informe de simulación', file: `bike-rush-simulacion-${R.file}-${stamp()}.pdf`,
   })
   r.kpis([
     { label: 'Demanda antes', value: `${n0(N.ref)}/h`, sub: R.ref },
-    { label: `Durante ${R.short}`, value: `${n0(N.hit)}/h`, sub: `${pc(N.dropPct)} · ${n0(N.lost)} alquileres/h menos`, color: COL.red },
-    { label: 'Ingresos en juego', value: `${eu(N.revHit)}/h`, sub: `viajes ocasionales; antes, ${eu(N.revRef)} (${pc(revDrop)})`, color: COL.amber },
+    { label: `Durante ${R.short}`, value: `${n0(N.hit)}/h`, sub: `${spct(N.dropPct)} · ${n0(N.lost)} alquileres/h menos`, color: COL.red },
+    { label: 'Ingresos en juego', value: `${eu(N.revHit)}/h`, sub: `viajes ocasionales; antes, ${eu(N.revRef)} (${spct(revDrop)})`, color: COL.amber },
     { label: 'Tu decisión', value: `${n0(me.riders)}/h`, sub: `${optionLabel(me.choice)} · ${eu(me.revenue)}/h`, color: COL.green },
   ])
 
@@ -208,9 +207,9 @@ export function simReport({ id, result: me }) {
     `**Quién se va.** Según el histórico (${R.hist}), los usuarios ocasionales caen un ${Math.round(Math.abs(S.HIST.casualDrop))}${NB}% y los abonados, un ${Math.round(Math.abs(S.HIST.registeredDrop))}${NB}%. Solo los ocasionales pagan por viaje: son los únicos a los que mueve el precio.`,
     me.choice.kind === 'none'
       ? `**Tu decisión: no hacer nada.** La demanda se queda en ${n0(N.hit)} alquileres/h y conservas ${eu(me.revenue)}/h de ingresos${isMe(bestRev) ? ', el máximo posible en esta situación' : ''}.`
-      : `**Tu decisión: ${optionLabel(me.choice).toLowerCase()}.** ${n0(me.riders)} alquileres/h (${sg(me.dRiders)} frente a no hacer nada; recuperas el ${me.recoveredPct}${NB}% de lo perdido) e ingresos de ${eu(me.revenue)}/h (${pc(me.dRevPct)} frente a no hacer nada). Insignias: ${badgeList(me).join(' y ') || 'ninguna'}.`,
-    `**Si la prioridad es la caja:** ${bestRev.label.toLowerCase()} (${eu(bestRev.revenue)}/h)${bestCash ? `; ${cashActs.length === 1 ? 'la única medida activa que la protege es' : 'la medida activa que la protege con más viajes es'} ${bestCash.label.toLowerCase()}, con ${n0(bestCash.riders)} alquileres/h (${sg(bestCash.dRiders)})` : ''}.`,
-    `**Si la prioridad es recuperar viajes:** ${bestRiders.label.toLowerCase()} da ${n0(bestRiders.riders)} alquileres/h (recupera el ${bestRiders.recoveredPct}${NB}%), pero los ingresos caen a ${eu(bestRiders.revenue)}/h (${pc(bestRiders.dRevPct)}).${cheapCity && cheapCity !== bestRiders ? ` La opción que alcanza «Ciudad en marcha» perdiendo menos ingresos es ${cheapCity.label.toLowerCase()}: ${n0(cheapCity.riders)} alquileres/h y ${eu(cheapCity.revenue)}/h (${pc(cheapCity.dRevPct)}).` : ''}`,
+      : `**Tu decisión: ${optionLabel(me.choice).toLowerCase()}.** ${n0(me.riders)} alquileres/h (${signed(me.dRiders)} frente a no hacer nada; recuperas el ${me.recoveredPct}${NB}% de lo perdido) e ingresos de ${eu(me.revenue)}/h (${spct(me.dRevPct)} frente a no hacer nada). Insignias: ${badgeList(me).join(' y ') || 'ninguna'}.`,
+    `**Si la prioridad es la caja:** ${bestRev.label.toLowerCase()} (${eu(bestRev.revenue)}/h)${bestCash ? `; ${cashActs.length === 1 ? 'la única medida activa que la protege es' : 'la medida activa que la protege con más viajes es'} ${bestCash.label.toLowerCase()}, con ${n0(bestCash.riders)} alquileres/h (${signed(bestCash.dRiders)})` : ''}.`,
+    `**Si la prioridad es recuperar viajes:** ${bestRiders.label.toLowerCase()} da ${n0(bestRiders.riders)} alquileres/h (recupera el ${bestRiders.recoveredPct}${NB}%), pero los ingresos caen a ${eu(bestRiders.revenue)}/h (${spct(bestRiders.dRevPct)}).${cheapCity && cheapCity !== bestRiders ? ` La opción que alcanza «Ciudad en marcha» perdiendo menos ingresos es ${cheapCity.label.toLowerCase()}: ${n0(cheapCity.riders)} alquileres/h y ${eu(cheapCity.revenue)}/h (${spct(cheapCity.dRevPct)}).` : ''}`,
   ]
   if (!both) bl.push('**No hay opción perfecta.** Ninguna medida protege la caja y recupera viajes a la vez: la decisión depende de qué objetivo prime ese día.')
   r.bullets(bl)
@@ -226,11 +225,11 @@ export function simReport({ id, result: me }) {
     const isNone = o.choice.kind === 'none'
     return {
       hl: isMe(o),
-      cells: [`${o.label}${isMe(o) ? ' (tu decisión)' : ''}`, n0(o.riders), isNone ? '—' : sg(o.dRiders), isNone ? '—' : `${o.recoveredPct}${NB}%`, eu(o.revenue), isNone ? '—' : pc(o.dRevPct), badgeList(o).join(', ') || '—'],
+      cells: [`${o.label}${isMe(o) ? ' (tu decisión)' : ''}`, n0(o.riders), isNone ? '—' : signed(o.dRiders), isNone ? '—' : `${o.recoveredPct}${NB}%`, eu(o.revenue), isNone ? '—' : spct(o.dRevPct), badgeList(o).join(', ') || '—'],
       colors: [COL.ink, COL.text, tone(o.dRiders), COL.text, COL.text, tone(o.dRevPct), badgeList(o).length ? COL.green : COL.faint],
     }
   }), { keep: true })
-  r.para(`Insignias: «${S.BADGES.cash.title}» = ${S.BADGES.cash.desc.charAt(0).toLowerCase()}${S.BADGES.cash.desc.slice(1)} «${S.BADGES.city.title}» = ${S.BADGES.city.desc.charAt(0).toLowerCase()}${S.BADGES.city.desc.slice(1)}`, { size: 7.8, color: COL.muted })
+  r.para(`Insignias: «${S.BADGES.cash.title}» = ${low(S.BADGES.cash.desc)} «${S.BADGES.city.title}» = ${low(S.BADGES.city.desc)}`, { size: 7.8, color: COL.muted })
 
   const short = (c) => (c.kind === 'none' ? 'Sin medidas' : c.kind === 'discount' ? `−${c.x}${NB}%` : `${c.x} min gratis`)
   r.figures([{ title: 'Viajes frente a ingresos', sub: 'Cada punto es una opción. Ámbar: rebajas · verde: minutos gratis · gris: sin medidas. El círculo marca tu decisión.',
@@ -242,8 +241,8 @@ export function simReport({ id, result: me }) {
         series: [{ name: C.refName, color: COL.blue, values: N.dayRef, area: true }, { name: C.hitName, color: C.hitColor, values: N.dayHit }] }) },
     { title: '¿Quién deja la bici?', sub: `Caída de viajes · histórico, ${R.hist}`,
       draw: r.hbars({ labelW: 24, max: 100, items: [
-        { label: 'Ocasionales', value: S.HIST.casualDrop, color: COL.orange, valueLabel: pc(S.HIST.casualDrop) },
-        { label: 'Abonados', value: S.HIST.registeredDrop, color: COL.blue, valueLabel: pc(S.HIST.registeredDrop) }] }) },
+        { label: 'Ocasionales', value: S.HIST.casualDrop, color: COL.orange, valueLabel: spct(S.HIST.casualDrop) },
+        { label: 'Abonados', value: S.HIST.registeredDrop, color: COL.blue, valueLabel: spct(S.HIST.registeredDrop) }] }) },
   ], 46)
 
   r.section('Supuestos de negocio', 'No salen de los datos')

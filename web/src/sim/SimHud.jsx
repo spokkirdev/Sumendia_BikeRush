@@ -7,11 +7,10 @@ import { LineChart, HBars, C } from '../ui/charts'
 import { useCountUp } from '../scene/Counter'
 import { ridersFor } from '../scene/Life'
 import { useCompact } from '../ui/useMedia'
-import { ECON, FARE, COMPLETE_PTS, optionLabel, eur, pctAbs } from './common'
+import { ECON, FARE, COMPLETE_PTS, optionLabel, demandOf, eur, pctAbs, signed as sign } from './common'
 import { SIMULATIONS, simById } from './index'
 
 const val = (v) => (typeof v === 'function' ? v() : v)
-const sign = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : '0')
 const stepIndex = (S, kind) => S.STEPS.findIndex((s) => s.kind === kind)
 
 // ---------------------------------------------------------------- selector de simulaciones
@@ -138,7 +137,7 @@ function Banner({ sim }) {
 function LiveKpi({ sim }) {
   const S = simById(sim.id), N = S.N
   const step = S.STEPS[sim.step]
-  const target = step.demand === 'ref' ? N.ref : step.demand === 'hit' ? N.hit : (sim.result?.riders ?? N.hit)
+  const target = demandOf(N, step, sim)
   const ms = step.kind === 'impact' ? 6500 : step.kind === 'outcome' ? 2600 : 800
   const v = useCountUp(target, ms)
   const [hist, setHist] = useState([])
@@ -277,16 +276,23 @@ function Story({ sim }) {
   )
 }
 
+/** Cabecera de un paso: antetítulo, título y texto */
+function StoryText({ step }) {
+  return (
+    <div className="story-text">
+      <div className="eyebrow">{step.eyebrow}</div>
+      <h3>{val(step.title)}</h3>
+      <p>{val(step.text)}</p>
+    </div>
+  )
+}
+
 function Narrative({ sim }) {
   const step = simById(sim.id).STEPS[sim.step]
   const simGo = useStore((s) => s.simGo)
   return (
     <div className="story-body" key={sim.step}>
-      <div className="story-text">
-        <div className="eyebrow">{step.eyebrow}</div>
-        <h3>{val(step.title)}</h3>
-        <p>{val(step.text)}</p>
-      </div>
+      <StoryText step={step} />
       <PlayButton ready={sim.ready} dur={step.dur} onClick={() => simGo(sim.step + 1)} />
     </div>
   )
@@ -316,21 +322,16 @@ function Decide({ sim }) {
     resolve(res, awards)
     simGo(stepIndex(S, 'outcome'))
   }
-  const step = S.STEPS[sim.step]
   return (
     <div className="story-body decide" key="decide">
-      <div className="story-text">
-        <div className="eyebrow">{step.eyebrow}</div>
-        <h3>{val(step.title)}</h3>
-        <p>{val(step.text)}</p>
-      </div>
+      <StoryText step={S.STEPS[sim.step]} />
       <div className="options">
         {S.OPTIONS.map((o) => {
           const on = c?.kind === o.kind
+          const pick = () => !on && choose({ kind: o.kind, x: o.def }) // elegir otra medida; la ya elegida conserva su cantidad
           return (
-            <div key={o.kind} className={`option ${on ? 'on' : ''}`} role="button" tabIndex={0}
-              onClick={() => !on && choose({ kind: o.kind, x: o.def })}
-              onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!on) choose({ kind: o.kind, x: o.def }) } }}>
+            <div key={o.kind} className={`option ${on ? 'on' : ''}`} role="button" tabIndex={0} onClick={pick}
+              onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick() } }}>
               <div className="op-head"><span className="op-ico"><Icon name={o.icon} size={18} /></span><b>{o.title}</b></div>
               <small>{o.desc}</small>
               {o.xs && (
@@ -357,18 +358,14 @@ function Outcome({ sim }) {
   const simGo = useStore((s) => s.simGo)
   const exit = useStore((s) => s.exitSim)
   const startSim = useStore((s) => s.startSim)
-  const simReady = sim.ready
-  const c = r.choice
   const story = S.UI.outcome(r)
-  const title = story.title || `${optionLabel(c)}: ${sign(r.dRiders)} alquileres/h`
-  const text = story.text
   const fresh = sim.fresh || []
   return (
     <div className="story-body outcome" key="outcome">
       <div className="story-text">
         <div className="eyebrow">{S.STEPS[sim.step].eyebrow}</div>
-        <h3>{title}</h3>
-        <p>{text}</p>
+        <h3>{story.title || `${optionLabel(r.choice)}: ${sign(r.dRiders)} alquileres/h`}</h3>
+        <p>{story.text}</p>
         <div className="badges">
           {Object.entries(S.BADGES).map(([k, b]) => (
             <span key={k} className={`badge ${r.badges[k] ? 'ok' : ''}`} title={b.desc}>
@@ -382,7 +379,7 @@ function Outcome({ sim }) {
         <div><small>Alquileres/h</small><b>{r.riders}</b><em className={r.dRiders > 0 ? 'up' : ''}>{sign(r.dRiders)} frente a no hacer nada</em></div>
         <div><small>Ingresos/h</small><b>{eur(r.revenue)}</b><em className={r.dRevPct < 0 ? 'down' : ''}>{sign(r.dRevPct)}&nbsp;% frente a no hacer nada</em></div>
       </div>
-      <div className={`out-actions ${simReady ? 'ready' : ''}`}>
+      <div className={`out-actions ${sim.ready ? 'ready' : ''}`}>
         <button className="btn primary sm" onClick={() => simGo(stepIndex(S, 'decide'))}><Icon name="refresh" size={15} /> Probar otra decisión</button>
         <button className="btn ghost sm" onClick={() => exit('island')}><Icon name="map" size={15} /> Explorar la isla</button>
         <button className="btn ghost sm" onClick={() => exit('simpick')}><Icon name="play" size={15} /> Otras simulaciones</button>

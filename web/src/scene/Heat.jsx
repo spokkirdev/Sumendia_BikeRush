@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { ROADS, LAND, rng, inPoly } from './geo'
+import { ROADS, LAND, rng, inPoly, scratch } from './geo'
 import { BEACH, BEACH_W, beachY, LAND_S, WATER_Y } from './Diorama'
 
 const MAX_VAPOR = 900
@@ -114,7 +114,7 @@ export function Swimmers({ count }) {
     })
     heads.current.instanceColor.needsUpdate = true; rings.current.instanceColor.needsUpdate = true
   }, [spots])
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), z: new THREE.Matrix4().makeScale(0, 0, 0) }), [])
+  const tmp = useMemo(scratch, [])
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime, H = heads.current, R = rings.current
     if (!H) return

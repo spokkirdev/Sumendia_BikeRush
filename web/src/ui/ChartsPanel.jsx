@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useStore } from '../store'
-import { trends, metrics, predictDay, WEATHER, fmtHour } from '../lib/model'
+import { trends, metrics, predictDay, WEATHER, FEATURE_ES, fmtHour } from '../lib/model'
 import { LineChart, BarChart, HBars, Heatmap, C } from './charts'
 import Icon from './Icon'
 
 const M = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-const FEAT_ES = { hr: 'Hora', temp: 'Temperatura', yr: 'Año', workingday: 'Tipo de jornada', weathersit: 'Clima' }
 const desc = (p) => `${fmtHour(p.hr)} · ${p.workingday ? 'laborable' : 'festivo'} · ${WEATHER[p.weathersit - 1].short.toLowerCase()} · ${p.tempC} °C · ${p.yr ? 2012 : 2011}`
 
 const TABS = [
@@ -86,7 +85,7 @@ export default function ChartsPanel() {
         <LineChart height={170} labels={wk.actual.map((_, i) => i)} fmtX={(i) => `D${Math.floor(i / 24) + 1} ${i % 24}h`} unit=" /h" area={false}
           series={[{ name: 'Real', color: C.orange, values: wk.actual }, { name: 'Estimado', color: C.blue, values: wk.pred }]} />
         <h4>Importancia de cada variable</h4>
-        <HBars unit=" %" color={C.teal} items={metrics.importance.map((d) => ({ label: FEAT_ES[d.feature], value: d.value }))} />
+        <HBars unit=" %" color={C.teal} items={metrics.importance.map((d) => ({ label: FEATURE_ES[d.feature], value: d.value }))} />
       </>)
       break
     }

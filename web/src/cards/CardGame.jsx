@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { trends, metrics } from '../lib/model'
+import { trends, metrics, FEATURE_ES } from '../lib/model'
 import Icon from '../ui/Icon'
 import ReportButton from '../ui/ReportButton'
 import { LineChart, BarChart, HBars, C } from '../ui/charts'
 
 const BASE = 100
-const FEAT_ES = { hr: 'Hora', temp: 'Temperatura', yr: 'Año', workingday: 'Tipo de jornada', weathersit: 'Clima' }
 
 export function CardChart({ kind }) {
   const h = trends.hourly
@@ -30,13 +29,14 @@ export function CardChart({ kind }) {
         { label: 'No laborable', value: trends.casualShare.offday, color: C.orange },
         { label: 'Laborable', value: trends.casualShare.workday, color: C.blue }]} />
     case 'importance':
-      return <HBars unit=" %" items={metrics.importance.map((d) => ({ label: FEAT_ES[d.feature], value: d.value }))} color={C.teal} />
+      return <HBars unit=" %" items={metrics.importance.map((d) => ({ label: FEATURE_ES[d.feature], value: d.value }))} color={C.teal} />
     default: return null
   }
 }
 
-/** Las dos cartas de una ronda (también las usa el reto periódico de la isla) */
-export function TwoCards({ icon, options, pick, choose, labels = ['Verdad', 'Falso'] }) {
+/** Las dos cartas de una ronda (también las usa el reto periódico de la isla); flip pone la falsa primero */
+export function TwoCards({ icon, correct, wrong, flip, pick, choose, labels = ['Verdad', 'Falso'] }) {
+  const options = flip ? [['wrong', wrong], ['correct', correct]] : [['correct', correct], ['wrong', wrong]]
   return (
     <div className="cards">
       {options.map(([kind, text], k) => {
@@ -64,17 +64,12 @@ export function TwoCards({ icon, options, pick, choose, labels = ['Verdad', 'Fal
   )
 }
 
-function shuffle(cards) {
-  return cards.map((c) => ({ ...c, flip: Math.random() < 0.5 }))
-}
-
 export default function CardGame() {
   const phase = useStore((s) => s.phase)
   const setPhase = useStore((s) => s.setPhase)
   const addScore = useStore((s) => s.addScore)
-  const setCardResult = useStore((s) => s.setCardResult)
   const score = useStore((s) => s.score)
-  const rounds = useMemo(() => shuffle(trends.cards), [])
+  const rounds = useMemo(() => trends.cards.map((c) => ({ ...c, flip: Math.random() < 0.5 })), []) // orden de las cartas al azar
   const [i, setI] = useState(0)
   const [pick, setPick] = useState(null) // 'correct' | 'wrong'
   const [streak, setStreak] = useState(0)
@@ -123,12 +118,12 @@ export default function CardGame() {
           </div>
           <p className="lead small">Ahora te toca decidir. ¿Cómo quieres continuar?</p>
           <div className="next-paths">
-            <button className="path primary" onClick={() => { setCardResult(hits); setPhase('simpick') }}>
+            <button className="path primary" onClick={() => setPhase('simpick')}>
               <span className="path-ico"><Icon name="play" size={22} /></span>
               <span className="path-txt"><b>Comenzar simulación</b><small>Vive una situación real paso a paso y toma decisiones de negocio con el estimador.</small></span>
               <Icon name="arrow" size={18} />
             </button>
-            <button className="path" onClick={() => { setCardResult(hits); setPhase('island') }}>
+            <button className="path" onClick={() => setPhase('island')}>
               <span className="path-ico"><Icon name="map" size={22} /></span>
               <span className="path-txt"><b>Visitar la isla</b><small>Explora libremente: cambia hora, clima, temperatura y jornada, y cumple misiones.</small></span>
               <Icon name="arrow" size={18} />
@@ -142,7 +137,6 @@ export default function CardGame() {
   }
 
   const r = rounds[i]
-  const options = r.flip ? [['wrong', r.wrong], ['correct', r.correct]] : [['correct', r.correct], ['wrong', r.wrong]]
   const choose = (kind) => {
     if (pick) return
     setPick(kind)
@@ -176,7 +170,7 @@ export default function CardGame() {
             <h2>{r.question}</h2>
           </div>
         </div>
-        <TwoCards key={i} icon={r.icon} options={options} pick={pick} choose={choose} />
+        <TwoCards key={i} icon={r.icon} correct={r.correct} wrong={r.wrong} flip={r.flip} pick={pick} choose={choose} />
         {pick && (
           <div className={`feedback ${pick}`}>
             <div className="fb-head">

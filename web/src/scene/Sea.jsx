@@ -2,7 +2,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { rng, SOUTH, inPoly, distToPath, LANDMARKS } from './geo'
+import { rng, SOUTH, inPoly, distToPath, LANDMARKS, scratch } from './geo'
 import { BEACH, BEACH_W } from './Diorama'
 
 const WY = -0.45
@@ -79,7 +79,7 @@ export function Gulls({ count }) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g
   }, [])
   const st = useMemo(() => { const r = rng(61); return Array.from({ length: MAX }, () => ({ cx: -40 + r() * 95, cz: -35 + r() * 75, rad: 3 + r() * 9, y: 4 + r() * 8, w: (0.2 + r() * 0.3) * (r() < 0.5 ? 1 : -1), ph: r() * 6 })) }, [])
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3() }), [])
+  const tmp = useMemo(scratch, [])
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
     st.forEach((b, i) => {

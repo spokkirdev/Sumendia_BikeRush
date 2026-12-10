@@ -2,12 +2,12 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { LOOPS, RING_ROAD, LAND, curveFrom, rng, clamp, inPoly } from './geo'
+import { LOOPS, RING_ROAD, LAND, curveFrom, rng, clamp, inPoly, scratch } from './geo'
 import { makePath, sample } from './Traffic'
 import { BEACH, BEACH_W, beachY, LAND_S } from './Diorama'
 import { BUILDINGS } from './layout'
 
-export const MAX_RIDERS = 320
+const MAX_RIDERS = 320
 /** Ciclistas visibles en función de la estimación (1 ciclista ≈ 3 alquileres/hora) */
 export const ridersFor = (pred) => (pred <= 0 ? 0 : clamp(Math.round(pred / 3), 2, MAX_RIDERS))
 
@@ -137,7 +137,7 @@ export function Cyclists({ count, night, dismount = false, refuge = 'shelter', h
     }
     riders.current.instanceColor.needsUpdate = true; heads.current.instanceColor.needsUpdate = true; runners.current.instanceColor.needsUpdate = true
   }, [])
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), d: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), z: new THREE.Matrix4().makeScale(0, 0, 0) }), [])
+  const tmp = useMemo(scratch, [])
   useFrame(({ clock }, dt) => {
     dt = Math.min(dt, 0.05)
     const t = clock.elapsedTime
@@ -219,10 +219,7 @@ export function Cyclists({ count, night, dismount = false, refuge = 'shelter', h
       tmp.m.compose(tmp.p, tmp.q, tmp.s)
       RN.setMatrixAt(i, tmp.m); H.setMatrixAt(i, tmp.m); R.setMatrixAt(i, tmp.z)
     }
-    for (const m of [B, R, H, LP, HL, RN]) m.count = hi
-    B.instanceMatrix.needsUpdate = true; R.instanceMatrix.needsUpdate = true
-    H.instanceMatrix.needsUpdate = true; LP.instanceMatrix.needsUpdate = true
-    HL.instanceMatrix.needsUpdate = true; RN.instanceMatrix.needsUpdate = true
+    for (const m of [B, R, H, LP, HL, RN]) { m.count = hi; m.instanceMatrix.needsUpdate = true }
   })
   return (
     <group>
@@ -249,7 +246,7 @@ export function Cyclists({ count, night, dismount = false, refuge = 'shelter', h
 }
 
 // ---------------------------------------------------------------- marcadores flotantes "−3" / "+3" (1 ciclista ≈ 3 alquileres/h)
-export const popQueue = []
+const popQueue = []
 function popTexture(text, color) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64
   const g = c.getContext('2d')
@@ -270,9 +267,9 @@ export function Pops({ active }) {
     while (popQueue.length) {
       const e = popQueue.shift()
       if (!active) continue
-      const p = st[next.current]; next.current = (next.current + 1) % POPS
-      Object.assign(p, { life: 1.6, kind: e.kind, x: e.x, z: e.z })
-      const sp = refs.current[st.indexOf(p)]
+      const i = next.current; next.current = (i + 1) % POPS
+      Object.assign(st[i], { life: 1.6, kind: e.kind, x: e.x, z: e.z })
+      const sp = refs.current[i]
       if (sp) sp.material.map = tex[e.kind]
     }
     st.forEach((p, i) => {
@@ -309,7 +306,7 @@ export function Buses({ count, night }) {
     return { b, w, r, wh: mergeGeometries(wh) }
   }, [])
   const st = useMemo(() => Array.from({ length: MAX_BUSES }, (_, i) => ({ u: i / MAX_BUSES, s: 0 })), [])
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), d: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), z: new THREE.Matrix4().makeScale(0, 0, 0) }), [])
+  const tmp = useMemo(scratch, [])
   useFrame((_, dt) => {
     const M = [body.current, band.current, roof.current, wheels.current]
     if (!M[0]) return
@@ -354,7 +351,7 @@ export function Boats({ sails, night }) {
     for (let i = 0; i < MAX_SAILS; i++) sail.current.setColorAt(i, c.set(i % 3 === 0 ? '#ff7a59' : '#ffffff'))
     sail.current.instanceColor.needsUpdate = true
   }, [])
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), z: new THREE.Matrix4().makeScale(0, 0, 0) }), [])
+  const tmp = useMemo(scratch, [])
   const ferry = useRef()
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime

@@ -4,7 +4,7 @@
 //  · Quién abandona la bici con lluvia (ocasionales vs abonados) → histórico (trends.stormSim, pipeline.py).
 //  · Tarifa, duración media y respuesta al precio → SUPUESTOS DE NEGOCIO (ECON en common.js), visibles en la interfaz.
 import { predict, predictDay, trends } from '../lib/model'
-import { makeNumbers, makeOutcome, makeOptions, makeBadges, decisionLook, optionLabel, eur, pctAbs } from './common'
+import { makeNumbers, makeOutcome, makeOptions, makeBadges, decisionLook, demandOf, eur, pctAbs, signed } from './common'
 
 export const BASE = { hr: 13, workingday: 0, weathersit: 1, tempC: 24, yr: 1 } // sábado, 13:00, sol, 24 °C, 2012
 export const STORM = { ...BASE, weathersit: 4 }
@@ -52,12 +52,11 @@ export const SHOTS = {
 /** Lo que la escena debe mostrar en cada paso */
 export function sceneFor(sim) {
   const step = STEPS[sim.step]
-  const demand = step.demand === 'ref' ? N.ref : step.demand === 'hit' ? N.hit : (sim.result?.riders ?? N.hit)
   const stormy = step.weather === 4
   const after = stormy && step.kind !== 'event'
   return {
     params: { ...BASE, weathersit: step.weather },
-    demand,
+    demand: demandOf(N, step, sim),
     dismount: true,
     refuge: 'shelter', // los ciclistas corren a los portales
     buses: after ? 8 : 3,
@@ -89,7 +88,7 @@ export const UI = {
   // textos del informe PDF (src/report/reports.js)
   report: {
     situation: 'Un sábado soleado de 2012 (13:00, 24 °C) se tuerce de golpe: entra una tormenta sobre la ciudad. Impacto en la demanda, decisión tomada y comparativa de todas las medidas posibles.',
-    ref: 'sábado 13:00, sol y 24 °C', short: 'la tormenta', event: 'la tormenta', cause: 'el clima',
+    ref: 'sábado 13:00, sol y 24 °C', short: 'la tormenta', file: 'tormenta', event: 'la tormenta', cause: 'el clima',
     hist: 'fines de semana de 11 a 15 h, lluvia frente a sol',
     caveat: '**Tormenta.** El histórico solo tiene 3 horas de tormenta, así que el estimador la trata como lluvia: la caída real podría ser mayor.',
   },
@@ -104,7 +103,6 @@ export const UI = {
     if (c.kind === 'none') return { title: 'La tormenta manda',
       text: `Sin medidas, la demanda se queda en ${N.hit} alquileres/h y los ingresos por viajes ocasionales bajan de ${eur(N.revRef)} a ${eur(N.revHit)} por hora. No sacrificas margen: cuando escampe, la demanda volverá sola.` }
     return { title: null,
-      text: `${c.kind === 'free' ? 'Lo gratis atrae más que una rebaja equivalente, pero cada trayecto corto deja de facturar. ' : ''}La medida solo mueve a los ocasionales (con lluvia, el ${Math.round(HIST.shareHit)} % de los viajes). Recuperas ${r.dRiders} de los ${N.lost} alquileres que se llevó la tormenta (${r.recoveredPct} %) y los ingresos quedan en ${eur(r.revenue)}/h (${r.dRevPct > 0 ? '+' : r.dRevPct < 0 ? '−' : ''}${Math.abs(r.dRevPct)} % frente a no hacer nada).` }
+      text: `${c.kind === 'free' ? 'Lo gratis atrae más que una rebaja equivalente, pero cada trayecto corto deja de facturar. ' : ''}La medida solo mueve a los ocasionales (con lluvia, el ${Math.round(HIST.shareHit)} % de los viajes). Recuperas ${r.dRiders} de los ${N.lost} alquileres que se llevó la tormenta (${r.recoveredPct} %) y los ingresos quedan en ${eur(r.revenue)}/h (${signed(r.dRevPct)} % frente a no hacer nada).` }
   },
 }
-export { optionLabel }

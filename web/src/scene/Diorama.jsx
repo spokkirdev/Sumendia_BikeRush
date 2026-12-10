@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { LAND, SOUTH, PUNTAL, URBAN, LOOPS, SEA_R, X, RING_BIKE, PROMENADE, shapeFrom, curveFrom, rng, inPoly } from './geo'
+import { LAND, SOUTH, PUNTAL, URBAN, LOOPS, SEA_R, X, RING_BIKE, PROMENADE, shapeFrom, curveFrom, rng } from './geo'
 import { ribbon, smoothPoly } from './ribbon'
 
 export const WATER_Y = -0.45
@@ -213,4 +213,3 @@ export default function Diorama({ env }) {
   )
 }
 
-export { inPoly }

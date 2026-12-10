@@ -5,7 +5,7 @@
  * - El usuario puede fijarlo en el menú (se guarda en localStorage) o con ?q=alta|media|baja en la URL.
  * Nada de esto toca los datos: el número de ciclistas sigue siendo la estimación del modelo.
  */
-export const TIERS = ['low', 'medium', 'high']
+const TIERS = ['low', 'medium', 'high']
 export const TIER_LABEL = { auto: 'Automática', high: 'Alta', medium: 'Media', low: 'Baja' }
 
 export const PRESETS = {

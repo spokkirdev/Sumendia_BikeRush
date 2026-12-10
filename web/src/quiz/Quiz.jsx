@@ -6,7 +6,7 @@ import Icon from '../ui/Icon'
 import { TwoCards, CardChart } from '../cards/CardGame'
 import { QUIZ_EVERY, QUIZ_PTS, quizQuestion } from './questions'
 
-const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+export const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 const EVERY_TXT = QUIZ_EVERY >= 60000 ? `${Math.round(QUIZ_EVERY / 60000)} min` : `${Math.round(QUIZ_EVERY / 1000)} s`
 
 /** Hora actual que se refresca cada medio segundo mientras haya una cuenta atrás */
@@ -63,7 +63,6 @@ function QuizRound() {
   // la pregunta se fija al abrir (al responder, quizN avanza y no debe cambiar la que se está viendo)
   const [{ q, flip }] = useState(() => ({ q: quizQuestion(useStore.getState().quizN), flip: Math.random() < 0.5 }))
   const [pick, setPick] = useState(null)
-  const options = flip ? [['wrong', q.wrong], ['correct', q.correct]] : [['correct', q.correct], ['wrong', q.wrong]]
   const choose = (kind) => {
     if (pick) return
     setPick(kind)
@@ -92,7 +91,7 @@ function QuizRound() {
             <h2>{q.question}</h2>
           </div>
         </div>
-        <TwoCards icon={q.icon} options={options} pick={pick} choose={choose} labels={['Acertada', 'Descartada']} />
+        <TwoCards icon={q.icon} correct={q.correct} wrong={q.wrong} flip={flip} pick={pick} choose={choose} labels={['Acertada', 'Descartada']} />
         {pick && (
           <div className={`feedback ${pick}`}>
             <div className="fb-head">

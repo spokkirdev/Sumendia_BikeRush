@@ -60,6 +60,13 @@ function prepare(geo, matrix, color) {
   return g
 }
 
+/** Deshace un grupo: vuelven a verse las piezas originales y se libera la malla fusionada */
+function release(g) {
+  g.members.forEach((m) => (m.o.visible = true))
+  g.mesh.geometry.dispose()
+  if (g.mesh.material.userData.ownedByMerge) g.mesh.material.dispose()
+}
+
 // ?nomerge en la URL desactiva la fusión (para comparar o depurar)
 const DISABLED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nomerge')
 
@@ -113,7 +120,7 @@ export default function Merged({ children, enabled: on = true }) {
     raf1 = requestAnimationFrame(() => (raf2 = requestAnimationFrame(build)))
     return () => {
       cancelAnimationFrame(raf1); cancelAnimationFrame(raf2)
-      built.forEach((g) => { g.members.forEach((m) => (m.o.visible = true)); g.mesh.geometry.dispose(); if (g.mesh.material.userData.ownedByMerge) g.mesh.material.dispose() })
+      built.forEach(release)
       setGroups([])
     }
   }, [enabled])
@@ -126,7 +133,7 @@ export default function Merged({ children, enabled: on = true }) {
     const same = (m) => { tmp.rel.multiplyMatrices(tmp.inv, m.o.matrixWorld); return tmp.rel.elements.every((v, i) => Math.abs(v - m.matrix.elements[i]) < 1e-4) }
     const keep = groups.filter((g) => {
       const ok = g.members.every((m) => same(m) && look(m.o.material) === m.look)
-      if (!ok) { g.members.forEach((m) => { m.o.visible = true; m.o.userData.noMerge = true }); g.mesh.geometry.dispose(); if (g.mesh.material.userData.ownedByMerge) g.mesh.material.dispose(); changed = true }
+      if (!ok) { g.members.forEach((m) => (m.o.userData.noMerge = true)); release(g); changed = true }
       return ok
     })
     if (changed) setGroups(keep)

@@ -9,8 +9,8 @@ const niceMax = (v) => {
   return m * p
 }
 
-function Tip({ x, y, w, children }) {
-  const left = Math.min(Math.max(x, 70), w - 70)
+function Tip({ x, y, children }) {
+  const left = Math.max(x, 70)
   return (
     <div className="tip" style={{ left, top: y }}>
       {children}
@@ -73,7 +73,7 @@ export function LineChart({ series, labels, height = 200, unit = '', marker, fmt
         <rect x={L} y={T} width={W - L - R} height={H - T - B} fill="transparent" />
       </svg>
       {hover && (
-        <Tip x={hover.cx} y={4} w={9999}>
+        <Tip x={hover.cx} y={4}>
           <b>{fmtX(labels[hover.i])}</b>
           {series.map((s, k) => (
             <div key={k}><i style={{ background: s.color }} />{s.name}: <b>{Math.round(s.values[hover.i])}</b>{unit}</div>
@@ -121,7 +121,7 @@ export function BarChart({ items, height = 190, unit = '', color = C.blue, highl
         })}
       </svg>
       {hover && (
-        <Tip x={hover.cx} y={4} w={9999}>
+        <Tip x={hover.cx} y={4}>
           <b>{items[hover.i].tip || items[hover.i].label}</b>
           <div>{Math.round(items[hover.i].value * 10) / 10}{unit}</div>
           {items[hover.i].note && <div className="muted">{items[hover.i].note}</div>}
@@ -175,7 +175,7 @@ export function Heatmap({ days, values }) {
         ))}
         {[0, 4, 8, 12, 16, 20].map((h) => <text key={h} x={L + h * cw + cw / 2} y={H - 6} textAnchor="middle" className="ax">{h}h</text>)}
       </svg>
-      {hover && <Tip x={hover.cx} y={4} w={9999}><b>{days[hover.r]} · {hover.h}:00</b><div>{hover.v} alquileres/h de media</div></Tip>}
+      {hover && <Tip x={hover.cx} y={4}><b>{days[hover.r]} · {hover.h}:00</b><div>{hover.v} alquileres/h de media</div></Tip>}
       <div className="legend ramp"><span>Menos</span><i className="rampbar" /><span>Más</span></div>
     </div>
   )

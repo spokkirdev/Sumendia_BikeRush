@@ -32,6 +32,16 @@ export function predictDay(p) {
   return Array.from({ length: 24 }, (_, hr) => predict({ ...p, hr }).value)
 }
 
+/** Nombre de cada variable del modelo en la interfaz */
+export const FEATURE_ES = { hr: 'Hora', temp: 'Temperatura', yr: 'Año', workingday: 'Tipo de jornada', weathersit: 'Clima' }
+
+/** Estimación de la referencia y variación del escenario actual frente a ella */
+export function vsReference(pred, reference) {
+  const ref = predict(reference)
+  const delta = pred.value - ref.value
+  return { ref, delta, pct: ref.value ? Math.round((delta / ref.value) * 100) : 0 }
+}
+
 export const WEATHER = [
   { code: 1, label: 'Despejado', short: 'Sol', icon: 'sun' },
   { code: 2, label: 'Nublado / niebla', short: 'Nubes', icon: 'cloud' },

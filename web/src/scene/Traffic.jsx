@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { RING_ROAD, STREET_PTS, LOOPS, LAND, PROMENADE, INWARD, X, offsetPath, curveFrom, rng, clamp } from './geo'
+import { RING_ROAD, STREET_PTS, LOOPS, PROMENADE, INWARD, X, offsetPath, curveFrom, rng, clamp, scratch } from './geo'
 import { ribbon } from './ribbon'
 
 // ---------- muestreo de recorridos (cerrados o abiertos)
@@ -62,7 +62,7 @@ export const CarRoads = memo(function CarRoads() {
 
 // ---------- coches
 const CAR_COLORS = ['#e63946', '#f1faee', '#1d3557', '#457b9d', '#ffb703', '#2a9d8f', '#8d99ae', '#222831', '#e76f51', '#c0c5ce', '#6a4c93']
-export const MAX_CARS = 70
+const MAX_CARS = 70
 export function Cars({ count, night, shadows = true }) {
   const paths = useMemo(() => [makePath(RING_ROAD, true), ...STREET_PTS.map((p) => makePath(p, false))], [])
   const body = useRef(), cabin = useRef(), head = useRef(), tail = useRef()
@@ -89,7 +89,7 @@ export function Cars({ count, night, shadows = true }) {
     for (let i = 0; i < MAX_CARS; i++) body.current.setColorAt(i, c.set(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]))
     body.current.instanceColor.needsUpdate = true
   }, [])
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), d: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), z: new THREE.Matrix4().makeScale(0, 0, 0) }), [])
+  const tmp = useMemo(scratch, [])
   useFrame((_, dt) => {
     dt = Math.min(dt, 0.05)
     const meshes = [body.current, cabin.current, head.current, tail.current]
@@ -127,7 +127,7 @@ export function Cars({ count, night, shadows = true }) {
 // ---------- peatones
 const SHIRTS = ['#f94144', '#f3722c', '#f9c74f', '#90be6d', '#43aa8b', '#577590', '#ffffff', '#b5179e', '#4cc9f0', '#264653', '#e9c46a']
 const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac']
-export const MAX_PEDS = 180
+const MAX_PEDS = 180
 export function Pedestrians({ count, shadows = true }) {
   const paths = useMemo(() => {
     const out = []
@@ -164,7 +164,7 @@ export function Pedestrians({ count, shadows = true }) {
     }
     body.current.instanceColor.needsUpdate = true; head.current.instanceColor.needsUpdate = true
   }, [])
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), d: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), z: new THREE.Matrix4().makeScale(0, 0, 0) }), [])
+  const tmp = useMemo(scratch, [])
   useFrame(({ clock }, dt) => {
     dt = Math.min(dt, 0.05)
     const t = clock.elapsedTime
@@ -247,4 +247,3 @@ export function carsFor(hourlyProfile, hr, weathersit) {
   const max = Math.max(...hourlyProfile)
   return Math.round(clamp(6 + (hourlyProfile[hr] / max) * 58 * (weathersit >= 3 ? 1.1 : 1), 4, MAX_CARS))
 }
-export { LAND }

@@ -4,7 +4,7 @@
 //  · Quién abandona la bici con calor extremo (ocasionales vs abonados) → histórico (trends.heatSim, pipeline.py).
 //  · Tarifa, duración media y respuesta al precio → los mismos SUPUESTOS DE NEGOCIO que la tormenta (ECON en common.js).
 import { predict, predictDay, trends } from '../lib/model'
-import { makeNumbers, makeOutcome, makeOptions, makeBadges, decisionLook, eur, pctAbs } from './common'
+import { makeNumbers, makeOutcome, makeOptions, makeBadges, decisionLook, demandOf, eur, pctAbs, signed } from './common'
 
 export const BASE = { hr: 13, workingday: 0, weathersit: 1, tempC: 24, yr: 1 } // el mismo sábado de la tormenta
 export const HOT_C = 35
@@ -52,11 +52,10 @@ export const SHOTS = {
 /** Lo que la escena debe mostrar en cada paso */
 export function sceneFor(sim) {
   const step = STEPS[sim.step]
-  const demand = step.demand === 'ref' ? N.ref : step.demand === 'hit' ? N.hit : (sim.result?.riders ?? N.hit)
   const after = step.kind !== 'intro' && step.kind !== 'event'
   return {
     params: { ...BASE, tempC: step.temp },
-    demand,
+    demand: demandOf(N, step, sim),
     dismount: true,
     refuge: 'coast', // los ciclistas bajan a la orilla
     heatFx: true, // vapor, calima y tono cálido (su intensidad sigue a la temperatura suavizada)
@@ -74,7 +73,7 @@ export const UI = {
   icon: 'thermo',
   vs: `frente a los 24 °C`,
   start: 'Situación inicial · sábado de playa',
-  chip: (step) => ({ icon: 'thermo', value: step.temp, unit: ' °C', hot: step.temp >= 30 }),
+  chip: (step) => ({ icon: 'thermo', value: step.temp, unit: ' °C' }),
   banner: (step) =>
     step.kind === 'event' ? { kind: 'heat', icon: 'thermo', title: 'Alerta por ola de calor', text: `${HOT_C} °C en Santander · evita el sol en las horas centrales` }
     : step.kind === 'impact' ? { kind: 'heat', icon: 'users', title: 'Ciclistas buscando el fresco', text: 'Se cierran alquileres y la orilla se llena' }
@@ -85,7 +84,7 @@ export const UI = {
   // textos del informe PDF (src/report/reports.js)
   report: {
     situation: `El mismo sábado de playa de 2012 (13:00) pasa de 24 a ${HOT_C} °C. Impacto en la demanda, decisión tomada y comparativa de todas las medidas posibles.`,
-    ref: 'sábado 13:00, sol y 24 °C', short: 'el calor', event: 'la ola de calor', cause: 'el calor',
+    ref: 'sábado 13:00, sol y 24 °C', short: 'el calor', file: 'ola-de-calor', event: 'la ola de calor', cause: 'el calor',
     hist: `fines de semana de 11 a 15 h, despejado, más de ${HIST.hot} °C frente a ${HIST.mild[0]}–${HIST.mild[1]} °C`,
     caveat: `**Calor extremo.** Hay pocas horas por encima de 36 °C en el histórico; por eso la simulación usa ${HOT_C} °C, donde el estimador es coherente con la caída observada (−${Math.abs(Math.round(H.totalDrop))} %).`,
   },
@@ -103,6 +102,6 @@ export const UI = {
       ? 'Los trayectos cortos hasta la playa salen casi gratis y el paseo vuelve a llenarse de bicis, pero cada viaje corto deja de facturar. '
       : 'Una rebaja no quita el calor: anima a algunos a volver a la bici, pero no a todos. '
     return { title: null,
-      text: `${lead}La medida solo mueve a los ocasionales (con calor extremo, el ${Math.round(HIST.shareHit)} % de los viajes). Recuperas ${r.dRiders} de los ${N.lost} alquileres que se llevó el calor (${r.recoveredPct} %) y los ingresos quedan en ${eur(r.revenue)}/h (${r.dRevPct > 0 ? '+' : r.dRevPct < 0 ? '−' : ''}${Math.abs(r.dRevPct)} % frente a no hacer nada).` }
+      text: `${lead}La medida solo mueve a los ocasionales (con calor extremo, el ${Math.round(HIST.shareHit)} % de los viajes). Recuperas ${r.dRiders} de los ${N.lost} alquileres que se llevó el calor (${r.recoveredPct} %) y los ingresos quedan en ${eur(r.revenue)}/h (${signed(r.dRevPct)} % frente a no hacer nada).` }
   },
 }

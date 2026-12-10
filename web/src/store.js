@@ -5,6 +5,8 @@ import { trends } from './lib/model'
 // cifra derivada del histórico para el texto de la misión «Viaje a 2011»
 const DROP_2011 = Math.round((1 - trends.growth.y2011 / trends.growth.y2012) * 100)
 
+const MODE = initialMode() // preferencia de calidad guardada o pedida en la URL
+
 export const DEFAULT_PARAMS = { hr: 13, workingday: 1, weathersit: 1, tempC: 20, yr: 1 }
 
 // Misiones encadenadas: guían al jugador para descubrir, una a una, las reacciones de la ciudad.
@@ -48,8 +50,8 @@ export const useStore = create((set, get) => ({
   setPhase: (phase) => set({ phase }),
 
   // calidad gráfica: qualityMode es la preferencia (auto | high | medium | low); quality, el nivel efectivo
-  qualityMode: initialMode(),
-  quality: initialMode() === 'auto' ? detectTier() : initialMode(),
+  qualityMode: MODE,
+  quality: MODE === 'auto' ? detectTier() : MODE,
   setQualityMode: (mode) => { saveMode(mode); set({ qualityMode: mode, quality: mode === 'auto' ? detectTier() : mode }) },
   degrade: (tier) => set((s) => (s.qualityMode === 'auto' ? { quality: tier } : {})), // solo en automático
 
@@ -61,9 +63,7 @@ export const useStore = create((set, get) => ({
   resetAll: () => set({ params: { ...DEFAULT_PARAMS }, reference: { ...DEFAULT_PARAMS } }),
 
   score: 0,
-  cardHits: 0,
   addScore: (n) => set((s) => ({ score: s.score + n })),
-  setCardResult: (hits) => set({ cardHits: hits }),
 
   menuOpen: false,
   chartsOpen: false,
@@ -124,14 +124,14 @@ export const useStore = create((set, get) => ({
   },
 }))
 
+const LEVELS = [
+  [0, 'Becario de movilidad'], [300, 'Analista'], [600, 'Jefe de operaciones'],
+  [900, 'Director de movilidad'], [1300, 'CEO de la ciudad'],
+]
 export const level = (score) => {
-  const L = [
-    [0, 'Becario de movilidad'], [300, 'Analista'], [600, 'Jefe de operaciones'],
-    [900, 'Director de movilidad'], [1300, 'CEO de la ciudad'],
-  ]
-  let cur = L[0], next = null
-  for (let i = 0; i < L.length; i++) if (score >= L[i][0]) { cur = L[i]; next = L[i + 1] || null }
-  return { name: cur[1], from: cur[0], next: next ? next[0] : null, nextName: next ? next[1] : null }
+  const i = LEVELS.filter(([from]) => score >= from).length - 1
+  const [from, name] = LEVELS[i], next = LEVELS[i + 1]
+  return { name, from, next: next ? next[0] : null, nextName: next ? next[1] : null }
 }
 
 export const currentMission = (done) => MISSIONS.find((m) => !done[m.id]) || null

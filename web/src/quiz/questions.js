@@ -4,15 +4,11 @@
 import { predict, trends, metrics, fmtHour } from '../lib/model'
 import { SIMS } from '../sim/index'
 import { eur } from '../sim/common'
+import { NB, n0, pct, spct } from '../lib/format'
 
 export const QUIZ_EVERY = 60 * 1000 // tiempo entre retos: 1 min para la demostración (en un uso real, p. ej. 1 día)
 export const QUIZ_PTS = 75
 
-const NB = ' '
-const n0 = (v) => Math.round(v).toLocaleString('es-ES')
-const pct = (v) => `${Math.round(Math.abs(v))}${NB}%`
-/** Variación con su signo calculado (−12 % / +5 %), para no escribir el signo a mano */
-const spct = (v) => `${Math.round(v) < 0 ? '−' : Math.round(v) > 0 ? '+' : ''}${pct(v)}`
 const H = trends.hourly
 const argmax = (a, from = 0, to = a.length) => { let b = from; for (let i = from; i < to; i++) if (a[i] > a[b]) b = i; return b }
 const argmin = (a, from = 0, to = a.length) => { let b = from; for (let i = from; i < to; i++) if (a[i] < a[b]) b = i; return b }

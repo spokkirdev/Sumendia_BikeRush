@@ -7,6 +7,8 @@ export function rng(seed = 1) {
 }
 export const lerp = (a, b, t) => a + (b - a) * t
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+/** Objetos temporales para colocar instancias en cada fotograma sin crear basura; z es la matriz que oculta una instancia */
+export const scratch = () => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), d: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), z: new THREE.Matrix4().makeScale(0, 0, 0) })
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 
 export function inPoly([x, z], poly) {
@@ -219,7 +221,7 @@ function snapEnd(p) {
   for (const q of RING_ROAD) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q } }
   return bd < 4.5 ? [best[0], best[1]] : p
 }
-export const STREETS = STREET_DEF.map((s) => {
+const STREETS = STREET_DEF.map((s) => {
   const pts = s.pts.slice()
   pts[0] = snapEnd(pts[0]); pts[pts.length - 1] = snapEnd(pts[pts.length - 1])
   return { ...s, pts }

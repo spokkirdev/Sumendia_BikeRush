@@ -2,11 +2,10 @@
 // cada objeto respeta la franja de todas las vías (ROADS), las huellas de los monumentos y la costa.
 // Lo usa la escena (City) y la auditoría (tools/audit.mjs).
 import {
-  LAND, URBAN, LOOPS, ROADS, FOOTPRINTS, RING_ROAD, RING_BIKE, PROMENADE, STREET_PTS, INWARD, X, LANDMARKS,
+  LAND, URBAN, LOOPS, ROADS, FOOTPRINTS, RING_ROAD, RING_BIKE, PROMENADE, STREET_PTS, INWARD, X,
   rng, inPoly, distToPath, pointRectDist, offsetPath, curveFrom, rectDist, rectsOverlap, rectCoast,
 } from './geo.js'
 
-const FP = Object.values(FOOTPRINTS)
 const roadClear = (p, r, margin = 0.2, skip = []) => ROADS.every((R) => skip.includes(R.name) || distToPath(p, R.pts, R.closed) >= R.hw + r + margin)
 const fpClear = (p, r, margin = 0.3, skip = []) => Object.entries(FOOTPRINTS).every(([k, f]) => skip.includes(k) || pointRectDist(p, f) >= r + margin)
 const coastClear = (p, r) => inPoly(p, LAND) && distToPath(p, LAND) >= r + 0.6
@@ -218,4 +217,3 @@ export const TREES = objs.filter((o) => o.type === 'árbol')
 export const STATIONS = objs.filter((o) => o.type === 'estación')
 export const LAMPS = objs.filter((o) => o.type === 'farola')
 export const BENCHES = objs.filter((o) => o.type === 'banco')
-export { LANDMARKS }

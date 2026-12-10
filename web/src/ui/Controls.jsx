@@ -3,8 +3,8 @@ import { WEATHER, fmtHour } from '../lib/model'
 import Icon from './Icon'
 
 const weatherIcon = (c) => WEATHER[c - 1].icon
-export const tempLabel = (c) => (c < 5 ? 'Frío' : c < 15 ? 'Fresco' : c < 25 ? 'Templado' : c < 32 ? 'Calor' : 'Mucho calor')
-export const hourLabel = (h) => (h < 6 ? 'Madrugada' : h < 12 ? 'Mañana' : h < 15 ? 'Mediodía' : h < 21 ? 'Tarde' : 'Noche')
+const tempLabel = (c) => (c < 5 ? 'Frío' : c < 15 ? 'Fresco' : c < 25 ? 'Templado' : c < 32 ? 'Calor' : 'Mucho calor')
+const hourLabel = (h) => (h < 6 ? 'Madrugada' : h < 12 ? 'Mañana' : h < 15 ? 'Mediodía' : h < 21 ? 'Tarde' : 'Noche')
 
 function Range({ value, min, max, step = 1, onChange, ticks, gradient }) {
   const pct = ((value - min) / (max - min)) * 100

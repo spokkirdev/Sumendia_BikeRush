@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Html } from '@react-three/drei'
 import { useStore } from '../store'
-import { predict } from '../lib/model'
+import { vsReference } from '../lib/model'
 import Icon from '../ui/Icon'
 import { useCompact } from '../ui/useMedia'
 
@@ -27,10 +27,8 @@ export default function Counter({ pred, riders }) {
   const phase = useStore((s) => s.phase)
   const reference = useStore((s) => s.reference)
   const compact = useCompact() // en el móvil la cifra ya está en el panel inferior: la isla queda despejada
-  const ref = predict(reference)
   const v = useCountUp(pred.value)
-  const delta = pred.value - ref.value
-  const pct = ref.value ? Math.round((delta / ref.value) * 100) : 0
+  const { delta, pct } = vsReference(pred, reference)
   if (phase !== 'island' || compact) return null
   if (useStore.getState().clean) return null
   const up = delta > 0, same = delta === 0

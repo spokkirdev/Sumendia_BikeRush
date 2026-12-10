@@ -9,23 +9,25 @@ export const COL = {
 
 // Helvetica estándar usa WinAnsi: tildes, ñ, €, °, · y — sí; el signo menos, ≈, ≥ o → no.
 const SAFE = [[/−/g, '-'], [/≈/g, '~'], [/≥/g, '>='], [/≤/g, '<='], [/→/g, '->'], [/[\u2009\u202f]/g, '\u00a0']]
-export const safe = (s) => SAFE.reduce((t, [a, b]) => t.replace(a, b), String(s ?? ''))
+const safe = (s) => SAFE.reduce((t, [a, b]) => t.replace(a, b), String(s ?? ''))
 // el espacio de no separación solo sirve para no partir líneas; se dibuja como un espacio normal
 const plain = (s) => safe(s).replace(/\u00a0/g, ' ')
 
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255] }
 export const mix = (a, b, k) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('') }
 const PT = 0.3528 // mm por punto tipográfico
+/** Ancho de una línea ya maquetada */
+const lineW = (l) => l.reduce((s, wd) => s + wd.gap + wd.w, 0)
 
 /** Máximo "redondo" para un eje: 4–5 marcas limpias */
-export function niceStep(span, ticks = 4) {
+function niceStep(span, ticks = 4) {
   const raw = span / ticks, p = Math.pow(10, Math.floor(Math.log10(raw)))
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw)
 }
 const niceMax = (v, ticks = 4) => { const s = niceStep(v || 1, ticks); return { max: Math.ceil((v || 1) / s) * s, step: s } }
 
 /** "Texto con **negrita**" → tramos */
-export const rt = (s, c) => String(s).split('**').map((t, i) => ({ t, b: i % 2 === 1, c }))
+const rt = (s, c) => String(s).split('**').map((t, i) => ({ t, b: i % 2 === 1, c }))
 
 export class Report {
   constructor({ title, subtitle, tag, file }) {
@@ -149,11 +151,6 @@ export class Report {
     this.font(13, 'bold', COL.ink); this.text(title, this.M + 4, this.y)
     this.y += 6.5
   }
-  sub(title) {
-    this.ensure(14)
-    this.font(9.5, 'bold', COL.ink); this.text(title, this.M, this.y + 1)
-    this.y += 5.5
-  }
   para(runs, { size = 9.2, color = COL.text, x = this.M, w = this.CW, after = 2.5 } = {}) {
     const lh = this.lh(size)
     this.layout(runs, w, size).forEach((l) => { this.ensure(lh); this.drawLine(l, x, this.y + lh * 0.72, size, color); this.y += lh })
@@ -203,18 +200,12 @@ export class Report {
     const W = this.CW, xs = [], ws = cols.map((c) => c.w * W)
     ws.reduce((x, w) => (xs.push(x), x + w), this.M)
     const lh = this.lh(size, 1.3), padY = 1.6
+    const cellX = (i, l) => { const c = cols[i], lw = lineW(l); return c.align === 'right' ? xs[i] + ws[i] - 1.5 - lw : c.align === 'center' ? xs[i] + (ws[i] - lw) / 2 : xs[i] + 1.5 }
     const heads = cols.map((c, i) => this.layout([{ t: c.h.toUpperCase(), b: true }], ws[i] - 3, 6.6))
     const headH = Math.max(...heads.map((l) => l.length)) * 2.8 + 2.6
     const head = () => {
       this.ensure(headH + 8)
-      heads.forEach((lines, i) => {
-        const c = cols[i]
-        lines.forEach((l, j) => {
-          const lw = l.reduce((s, wd) => s + wd.gap + wd.w, 0)
-          const tx = c.align === 'right' ? xs[i] + ws[i] - 1.5 - lw : c.align === 'center' ? xs[i] + (ws[i] - lw) / 2 : xs[i] + 1.5
-          this.drawLine(l, tx, this.y + 2.8 + j * 2.8, 6.6, COL.muted)
-        })
-      })
+      heads.forEach((lines, i) => lines.forEach((l, j) => this.drawLine(l, cellX(i, l), this.y + 2.8 + j * 2.8, 6.6, COL.muted)))
       this.y += headH
       this.draw(COL.ink, 0.35); this.line(this.M, this.y, this.M + W, this.y)
     }
@@ -227,15 +218,7 @@ export class Report {
       const h = heightOf(cells)
       if (this.y + h > this.bottom) { this.page(); head() }
       if (r.hl) { this.fill(mix(COL.blue, '#ffffff', 0.88)); this.pdf.rect(this.M, this.y, W, h, 'F') }
-      cells.forEach((lines, i) => {
-        const c = cols[i]
-        lines.forEach((l, j) => {
-          const lw = l.reduce((s, wd) => s + wd.gap + wd.w, 0)
-          const tx = c.align === 'right' ? xs[i] + ws[i] - 1.5 - lw : c.align === 'center' ? xs[i] + (ws[i] - lw) / 2 : xs[i] + 1.5
-          const color = (r.colors && r.colors[i]) || COL.text
-          this.drawLine(l, tx, this.y + padY + lh * 0.75 + j * lh, size, color)
-        })
-      })
+      cells.forEach((lines, i) => lines.forEach((l, j) => this.drawLine(l, cellX(i, l), this.y + padY + lh * 0.75 + j * lh, size, r.colors?.[i] || COL.text)))
       this.y += h
       this.draw(COL.line, 0.2); this.line(this.M, this.y, this.M + W, this.y)
     })
@@ -308,10 +291,7 @@ export class Report {
         const bh = (d.value / max) * ph, bx = px + i * slot + (slot - bw) / 2
         this.fill(d.color || color); this.pdf.rect(bx, py + ph - bh, bw, bh, 'F')
         this.font(6, 'bold', COL.text); this.text(fmt(d.value), bx + bw / 2, py + ph - bh - 1.2, { align: 'center' })
-        this.layout(d.label, slot - 0.6, 6).slice(0, 2).forEach((l, j) => {
-          const lw = l.reduce((s, wd) => s + wd.gap + wd.w, 0)
-          this.drawLine(l, bx + bw / 2 - lw / 2, py + ph + 3.6 + j * 2.6, 6, COL.muted)
-        })
+        this.layout(d.label, slot - 0.6, 6).slice(0, 2).forEach((l, j) => this.drawLine(l, bx + bw / 2 - lineW(l) / 2, py + ph + 3.6 + j * 2.6, 6, COL.muted))
       })
     }
   }
@@ -379,7 +359,7 @@ export class Report {
         this.fill(p.color); this.pdf.circle(cx, cy, 1.25, 'F')
         this.font(6.4, p.me ? 'bold' : 'normal', p.me ? COL.ink : COL.muted)
         const lw = this.tw(p.label), d = p.me ? 3.2 : 2.4
-        const spots = [[cx + d, cy + 1, 'left'], [cx - lw / 2, cy - d - 0.6, 'left'], [cx - lw / 2, cy + d + 2.4, 'left'], [cx - d - lw, cy + 1, 'left']]
+        const spots = [[cx + d, cy + 1], [cx - lw / 2, cy - d - 0.6], [cx - lw / 2, cy + d + 2.4], [cx - d - lw, cy + 1]]
         const at = spots.map(([tx, ty]) => ({ tx, ty, b: { x0: tx, x1: tx + lw, y0: ty - 2.3, y1: ty + 0.6 } })).find((s) => !hit(s.b)) || { tx: cx + d, ty: cy + 1, b: { x0: 0, x1: 0, y0: 0, y1: 0 } }
         boxes.push(at.b)
         this.text(p.label, at.tx, at.ty)

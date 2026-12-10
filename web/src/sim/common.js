@@ -12,6 +12,7 @@ export const FARE = ECON.perMin * ECON.meanMin // ingreso medio por viaje ocasio
 export const COMPLETE_PTS = 100
 
 export const pctAbs = (v) => Math.round(Math.abs(v))
+export { signed } from '../lib/format'
 export const eur = (v) => `${Math.round(v).toLocaleString('es-ES')} €`
 export const optionLabel = (c) => (c.kind === 'discount' ? `Rebaja del ${c.x} %` : c.kind === 'free' ? `Primeros ${c.x} min gratis` : 'Sin medidas')
 
@@ -70,6 +71,9 @@ export const makeBadges = (during) => ({
   cash: { title: 'Caja protegida', desc: 'Conservas al menos el 90 % de los ingresos de no hacer nada.', pts: 50 },
   city: { title: 'Ciudad en marcha', desc: `Recuperas al menos un 5 % más de viajes ${during}.`, pts: 50 },
 })
+
+/** Demanda que muestra la escena en un paso: antes del imprevisto, durante o tras la decisión */
+export const demandOf = (N, step, sim) => (step.demand === 'ref' ? N.ref : step.demand === 'hit' ? N.hit : (sim.result?.riders ?? N.hit))
 
 /** Color del halo de los ciclistas y etiquetas de las estaciones según la medida aplicada */
 export function decisionLook(step, sim) {
